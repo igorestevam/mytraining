@@ -715,11 +715,11 @@ function ExerciseCard({
                         aria-pressed={on}
                         aria-label={`${sideLabel(sideUnit, side)} da série ${s.order + 1}${on ? ' feito' : ''}`}
                         onClick={() => onSide(s, side)}
-                        className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold disabled:opacity-40 ${
+                        className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold disabled:opacity-40 ${
                           on ? 'border-success/50 bg-success/15 text-success' : 'border-line bg-card'
                         }`}
                       >
-                        {on ? '✓ ' : ''}
+                        {on && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-hidden />}
                         {sideLabel(sideUnit, side)}
                       </button>
                     );

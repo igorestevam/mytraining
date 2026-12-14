@@ -70,6 +70,8 @@ html {
   background: var(--app-bg);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Símbolos ambíguos (✓, ↔…) são desenhados como texto, nunca como emoji colorido. */
+  font-variant-emoji: text;
 }
 
 html,

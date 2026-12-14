@@ -1,14 +1,17 @@
 import { Link, useNavigate } from 'react-router';
 import {
   BedDouble,
+  BookOpen,
   CalendarCheck,
   CalendarClock,
+  Check,
   CheckCircle2,
   ChevronRight,
   Clock,
   Dumbbell,
   Flame,
   Layers,
+  ListTree,
   Play,
   RotateCcw,
   TrendingUp,
@@ -391,7 +394,7 @@ export function TodayPage() {
                   }`}
                   aria-label={`${WEEKDAY_LABELS[d.weekday]}: ${done ? 'treino concluído' : d.isRestDay ? 'descanso' : 'treino programado'}`}
                 >
-                  {done ? '✓' : d.isRestDay ? '–' : '•'}
+                  {done ? <Check className="size-4" strokeWidth={3} aria-hidden /> : d.isRestDay ? '–' : '•'}
                 </span>
               </li>
             );
@@ -440,11 +443,11 @@ export function TodayPage() {
       )}
 
       <div className="mt-6 grid grid-cols-2 gap-2">
-        <Link to="/guia" className="rounded-2xl border border-line bg-card p-4 text-sm font-medium active:bg-card-hover">
-          📘 Guia de treinamento
+        <Link to="/guia" className="flex items-center gap-2 rounded-2xl border border-line bg-card p-4 text-sm font-medium active:bg-card-hover">
+          <BookOpen className="size-5 shrink-0 text-accent-text" aria-hidden /> Guia de treinamento
         </Link>
-        <Link to="/fases" className="rounded-2xl border border-line bg-card p-4 text-sm font-medium active:bg-card-hover">
-          🗂️ Fases do programa
+        <Link to="/fases" className="flex items-center gap-2 rounded-2xl border border-line bg-card p-4 text-sm font-medium active:bg-card-hover">
+          <ListTree className="size-5 shrink-0 text-accent-text" aria-hidden /> Fases do programa
         </Link>
       </div>
     </div>
