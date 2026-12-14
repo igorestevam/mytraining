@@ -60,3 +60,26 @@ test('dia de descanso exibe a mensagem de recuperação', async ({ page }) => {
   await page.reload();
   await expect(page.getByText('Hoje é dia de recuperação.')).toBeVisible();
 });
+
+test('interruptores: o botão fica dentro do trilho ligado e desligado', async ({ page }) => {
+  await setupFresh(page);
+  await tab(page, 'Ajustes').click();
+  const sw = page.getByRole('switch', { name: 'Descanso automático' });
+  await sw.scrollIntoViewIfNeeded();
+  const inside = async () => {
+    const track = (await sw.boundingBox())!;
+    const knob = (await sw.locator('span').boundingBox())!;
+    expect(knob.x).toBeGreaterThanOrEqual(track.x);
+    expect(knob.x + knob.width).toBeLessThanOrEqual(track.x + track.width);
+    expect(knob.y).toBeGreaterThanOrEqual(track.y);
+    expect(knob.y + knob.height).toBeLessThanOrEqual(track.y + track.height);
+    return knob.x - track.x;
+  };
+  const before = await sw.getAttribute('aria-checked');
+  const offA = await inside();
+  await sw.click();
+  await expect(sw).not.toHaveAttribute('aria-checked', before!);
+  await page.waitForTimeout(300); // fim da transição
+  const offB = await inside();
+  expect(Math.abs(offA - offB)).toBeGreaterThan(16);
+});

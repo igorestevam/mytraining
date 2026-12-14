@@ -240,10 +240,13 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-40 ${checked ? 'bg-accent' : 'bg-line'}`}
+        className={`relative h-8 w-14 shrink-0 overflow-hidden rounded-full p-0 transition-colors disabled:opacity-40 ${checked ? 'bg-accent' : 'bg-line'}`}
       >
+        {/* left/top explícitos: sem eles o Safari posiciona o botão interno a partir
+            do centro do <button> e ele escapa do trilho. */}
         <span
-          className={`absolute top-1 size-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-7' : 'translate-x-1'}`}
+          aria-hidden
+          className={`pointer-events-none absolute left-1 top-1 block size-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-0'}`}
         />
       </button>
     </div>
