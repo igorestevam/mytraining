@@ -80,6 +80,17 @@ const TOPICS: Array<{ title: string; body: string[] }> = [
     ],
   },
   {
+    title: 'Equipamentos e segurança',
+    body: [
+      'As fichas foram adaptadas aos equipamentos da sua academia e são sugestões editáveis, não prescrições. O aplicativo não presume ausência de condições médicas: em caso de dúvida, consulte um profissional de saúde.',
+      'Peça orientação a um profissional de educação física para ajustar bancos, assentos, pegadores e polias da estação multifuncional. Nem toda função da estação pode funcionar sem ajustes; não use uma função que pareça instável.',
+      'Prefira o supino na estação ou com halteres ao supino com barra pesado sem proteção ou sem alguém para ajudar.',
+      'Panturrilha no leg press só se a plataforma permitir apoio seguro dos pés; caso contrário, faça em pé. Stiff apenas depois de aprender a técnica.',
+      'Exercícios unilaterais: "2 séries de 10 por braço" significa que cada série tem 10 repetições de um lado e 10 do outro. O volume conta uma série por vez, não duas.',
+      'Aquecimento (esteira ou bicicleta por 5 a 8 minutos e séries leves de preparação) não conta como série de trabalho. Dias de descanso não são falhas, e não é preciso treinar mais para compensar treinos perdidos.',
+    ],
+  },
+  {
     title: 'Atividade aeróbica',
     body: [
       'Caminhar, pedalar ou nadar trazem benefícios para o coração, a disposição e a saúde geral, e combinam bem com a musculação.',

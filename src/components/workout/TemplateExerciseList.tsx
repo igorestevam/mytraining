@@ -25,9 +25,10 @@ export function TemplateExerciseList({ template, exercises }: { template: Workou
                 <span className="block truncate font-semibold">
                   {ex?.name ?? 'Exercício removido'}
                   {ex?.archived && <span className="ml-1 text-xs font-normal text-warning">(arquivado)</span>}
+                  {ex?.unavailable && <span className="ml-1 text-xs font-normal text-warning">(indisponível)</span>}
                 </span>
                 <span className="block text-sm text-muted">
-                  {ex ? MUSCLE_LABELS[ex.primaryMuscle] : '—'} · {sets} {sets === '1' ? 'série' : 'séries'} × {formatTarget(it)}
+                  {ex ? MUSCLE_LABELS[ex.primaryMuscle] : '—'} · {sets} {sets === '1' ? 'série' : 'séries'} × {formatTarget(it, it.measurementType, ex?.laterality === 'unilateral' ? (ex.sideUnit ?? 'lado') : null)}
                 </span>
                 <span className="mt-0.5 flex items-center gap-3 text-xs text-muted">
                   <span className="inline-flex items-center gap-1">

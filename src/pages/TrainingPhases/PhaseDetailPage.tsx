@@ -4,21 +4,32 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowRightCircle, ChevronRight, Copy, Pencil, Play, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { db } from '@/db';
 import { usePhases, useSettings, useToday } from '@/hooks/useData';
-import { Badge, Button, Card, Field, PageHeader, ProgressBar, SectionTitle, Sheet, Stepper, inputClass } from '@/components/common/ui';
+import { Badge, Button, Card, Field, PageHeader, ProgressBar, SectionTitle, Segmented, Sheet, Stepper, inputClass } from '@/components/common/ui';
 import { WEEKDAY_LABELS } from '@/constants';
 import { addDays, mondayOf, phaseWeekNumber } from '@/utils/date';
 import { countPlannedWorkouts, resolveWeekPlan, setScheduleEntry } from '@/services/scheduleService';
-import { activatePhase, createTemplate, deletePhase, duplicatePhase, restartPhase, savePhase } from '@/services/programService';
+import {
+  activatePhase,
+  createTemplate,
+  currentPhase3Split,
+  deletePhase,
+  duplicatePhase,
+  restartPhase,
+  savePhase,
+  setPhase3Split,
+} from '@/services/programService';
+import type { Phase3Split } from '@/db/seed/program';
 import { useDialog } from '@/contexts/DialogContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { TrainingPhase, Weekday } from '@/types';
 
 const QUESTIONS = [
-  'Estou conseguindo executar os movimentos corretamente?',
-  'Estou me recuperando entre os treinos?',
-  'Estou conseguindo concluir as séries planejadas?',
-  'Minha rotina permite aumentar a frequência?',
-  'Estou livre de dores preocupantes durante os exercícios?',
+  'Consigo executar os movimentos adequadamente?',
+  'Estou me recuperando entre sessões?',
+  'Consigo realizar as séries propostas?',
+  'Estou mantendo regularidade?',
+  'Tenho disponibilidade para aumentar a frequência?',
+  'Estou sem dores preocupantes durante os exercícios?',
 ];
 
 export default function PhaseDetailPage() {
@@ -73,7 +84,8 @@ export default function PhaseDetailPage() {
   async function activate(target: TrainingPhase, verb: string) {
     const ok = await confirm({
       title: `${verb}: ${target.name}?`,
-      message: 'A semana 1 da fase começa nesta semana. Seu histórico e suas fichas são preservados.',
+      message:
+        'A semana 1 da fase começa nesta semana e as datas estimadas das fases seguintes são recalculadas a partir de agora. Seu histórico e suas fichas são preservados. Não é preciso compensar treinos perdidos com treinos extras.',
       confirmLabel: verb,
     });
     if (!ok) return;
@@ -81,6 +93,21 @@ export default function PhaseDetailPage() {
     toast(`${target.name} ativada.`);
     setReviewOpen(false);
     navigate('/');
+  }
+
+  async function onSplit(v: Phase3Split | 'custom') {
+    if (v === 'custom') return;
+    const ok = await confirm({
+      title: v === 'full_body' ? 'Usar Full Body em 3 dias?' : 'Usar Upper/Lower em 4 dias?',
+      message:
+        v === 'full_body'
+          ? 'Os dias de treino da Fase 3 passam a ser segunda, quarta e sexta com Full Body A/B alternados. Histórico e fichas são preservados.'
+          : 'Os dias de treino da Fase 3 passam a ser segunda (Upper A), terça (Lower A), quinta (Upper B) e sexta (Lower B). Histórico e fichas são preservados.',
+      confirmLabel: 'Aplicar divisão',
+    });
+    if (!ok) return;
+    await setPhase3Split(v);
+    toast('Dias de treino da Fase 3 atualizados.');
   }
 
   async function onDayChange(weekday: Weekday, value: string) {
@@ -170,6 +197,22 @@ export default function PhaseDetailPage() {
       </ul>
 
       <SectionTitle>Dias de treino</SectionTitle>
+      {id === 'phase-3' && schedule && templates?.some((t) => t.id === 'p3-fb-a') && templates.some((t) => t.id === 'p3-upper-a') && (
+        <div className="mb-3">
+          <Segmented<Phase3Split | 'custom'>
+            label="Divisão da Fase 3"
+            value={currentPhase3Split(schedule) ?? 'custom'}
+            onChange={(v) => void onSplit(v)}
+            options={[
+              { value: 'upper_lower', label: 'Upper/Lower · 4 dias' },
+              { value: 'full_body', label: 'Full Body · 3 dias' },
+            ]}
+          />
+          <p className="mt-1 text-xs text-muted">
+            Se quatro dias forem excessivos ou incompatíveis com sua rotina, mantenha o Full Body em 3 dias (A/B alternados).
+          </p>
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
         {schedule?.map((s) => {
           const value = s.isRestDay || !s.workoutTemplateId ? 'rest' : s.alternatingWeekRule === 'alternate' && s.alternateTemplateId ? `${s.workoutTemplateId}|${s.alternateTemplateId}` : s.workoutTemplateId;
@@ -249,7 +292,10 @@ export default function PhaseDetailPage() {
       <EditPhaseSheet open={editOpen} phase={phase} onClose={() => setEditOpen(false)} />
 
       <Sheet open={reviewOpen} onClose={() => setReviewOpen(false)} title="Hora de avançar?">
-        <p className="text-sm text-muted">Reflita sobre as perguntas abaixo. Elas ajudam na decisão, mas não são diagnóstico médico nem autorização clínica.</p>
+        <p className="text-sm text-muted">
+          Reflita sobre as perguntas abaixo. Elas ajudam na decisão, mas não são diagnóstico médico nem autorização clínica. É
+          possível permanecer mais tempo na fase atual; dias de descanso não são falhas e não é preciso treinar mais para compensar.
+        </p>
         <ReflectionChecklist />
         <div className="mt-4 flex flex-col gap-2">
           {next && (

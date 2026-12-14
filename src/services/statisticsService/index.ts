@@ -20,6 +20,8 @@ export interface OverviewStats {
   total: number;
   totalDurationMs: number;
   averageDurationMs: number;
+  /** Treinos sem duração informada (excluídos da média). */
+  sessionsWithoutDuration: number;
   totalSets: number;
   averageCompletion: number;
   averagePerWeek: number;
@@ -32,7 +34,9 @@ export function computeOverview(all: WorkoutSession[], today: LocalDate): Overvi
   const monthStart = startOfMonth(today);
   const monthEnd = endOfMonth(today);
   const total = sessions.length;
-  const totalDurationMs = sessions.reduce((acc, s) => acc + Math.max(0, s.durationMs ?? 0), 0);
+  // Duração desconhecida (registro retroativo sem duração) não conta como zero.
+  const timed = sessions.filter((s) => typeof s.durationMs === 'number');
+  const totalDurationMs = timed.reduce((acc, s) => acc + Math.max(0, s.durationMs ?? 0), 0);
   const totalSets = sessions.reduce((acc, s) => acc + (s.summary?.completedSets ?? 0), 0);
   const averageCompletion = total
     ? Math.round(sessions.reduce((acc, s) => acc + (s.summary?.completionPercent ?? 0), 0) / total)
@@ -50,7 +54,8 @@ export function computeOverview(all: WorkoutSession[], today: LocalDate): Overvi
     monthCount: sessions.filter((s) => inRange(s, monthStart, monthEnd)).length,
     total,
     totalDurationMs,
-    averageDurationMs: total ? Math.round(totalDurationMs / total) : 0,
+    averageDurationMs: timed.length ? Math.round(totalDurationMs / timed.length) : 0,
+    sessionsWithoutDuration: total - timed.length,
     totalSets,
     averageCompletion,
     averagePerWeek,

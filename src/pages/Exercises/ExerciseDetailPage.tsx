@@ -93,8 +93,16 @@ export default function ExerciseDetailPage() {
         {exercise.equipment.map((e) => (
           <Badge key={e}>{EQUIPMENT_LABELS[e]}</Badge>
         ))}
+        {exercise.laterality === 'unilateral' && <Badge tone="accent">Unilateral · por {exercise.sideUnit ?? 'lado'}</Badge>}
         {exercise.archived && <Badge tone="warning">Arquivado</Badge>}
+        {exercise.unavailable && <Badge tone="warning">Equipamento indisponível na academia</Badge>}
       </div>
+      {exercise.unavailable && (
+        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
+          Este exercício depende de um equipamento que não está disponível na sua academia. Ele foi mantido por causa do histórico e
+          dos vídeos; as fichas padrão usam alternativas.
+        </p>
+      )}
       {exercise.description && <p className="mt-3 text-muted">{exercise.description}</p>}
 
       <SectionTitle>Vídeo de execução</SectionTitle>
@@ -139,7 +147,7 @@ export default function ExerciseDetailPage() {
       )}
       {alternatives.length > 0 && (
         <>
-          <SectionTitle>Substitutos</SectionTitle>
+          <SectionTitle>Alternativas</SectionTitle>
           <ul className="flex flex-col gap-2">
             {alternatives.map((a) => (
               <li key={a!.id}>
@@ -150,7 +158,10 @@ export default function ExerciseDetailPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">Substitutos podem ter diferenças de estímulo e dificuldade.</p>
+          <p className="mt-2 text-xs text-muted">
+            As alternativas não são necessariamente equivalentes do ponto de vista biomecânico e podem ter estímulo e dificuldade
+            diferentes. Não use substituições para tratar dor ou lesão — em caso de dor, interrompa e procure avaliação profissional.
+          </p>
         </>
       )}
 

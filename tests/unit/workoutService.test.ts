@@ -71,7 +71,7 @@ describe('persistência de sessões', () => {
     expect(saved?.status).toBe('completed');
     expect(saved?.durationMs).toBe(60_000);
     expect(saved?.summary?.completedSets).toBe(1);
-    expect(saved?.summary?.completionPercent).toBe(Math.round((1 / 7) * 100));
+    expect(saved?.summary?.completionPercent).toBe(Math.round((1 / 14) * 100));
     expect(saved?.restTimer).toBeNull();
     expect(await getOpenSession()).toBeUndefined();
   });
@@ -105,21 +105,21 @@ describe('persistência de sessões', () => {
     await finishSession(s.id, { perceivedDifficulty: 'facil', notes: '' }, T0 + 1000);
     const tpl = await db.templates.get('p1-a');
     await db.templates.put({ ...tpl!, name: 'Renomeado', exercises: tpl!.exercises.slice(0, 2) });
-    await db.exercises.update('leg-press-45', { name: 'Outro nome', archived: true });
+    await db.exercises.update('leg-press-horizontal', { name: 'Outro nome', archived: true });
     const hist = await db.sessions.get(s.id);
     expect(hist?.workoutNameSnapshot).toBe('Full Body A');
     expect(hist?.exerciseSnapshots).toHaveLength(7);
-    expect(hist?.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Leg press 45°');
+    expect(hist?.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Leg press horizontal');
   });
 
   it('edições na sessão só alteram a ficha quando solicitado (RN23)', async () => {
     const s = await startSession('p1-a', { now: T0 });
     const item = s.exerciseSnapshots[0]!;
-    await applyParamsToTemplate('p1-a', item.templateExerciseId!, { plannedSets: 2, restSeconds: 150 });
+    await applyParamsToTemplate('p1-a', item.templateExerciseId!, { plannedSets: 3, restSeconds: 150 });
     const tpl = await db.templates.get('p1-a');
-    expect(tpl?.exercises[0]!.plannedSets).toBe(2);
+    expect(tpl?.exercises[0]!.plannedSets).toBe(3);
     expect(tpl?.exercises[0]!.restSeconds).toBe(150);
     const still = await db.sessions.get(s.id);
-    expect(still?.exerciseSnapshots[0]!.sets).toHaveLength(1);
+    expect(still?.exerciseSnapshots[0]!.sets).toHaveLength(2);
   });
 });

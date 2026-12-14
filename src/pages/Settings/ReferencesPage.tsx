@@ -68,13 +68,13 @@ const SCIENTIFIC: Ref[] = [
 ];
 
 const APP_CHOICES = [
-  'Três sessões por semana em dias não consecutivos (segunda, quarta e sexta) nas Fases 1 e 2, e Upper/Lower em quatro dias na Fase 3.',
-  'Fases de 4 semanas cada, totalizando 12 semanas — a duração é editável e o avanço nunca é automático.',
-  'Faixas padrão: compostos 8–12, isolados 10–15, panturrilhas 12–20 repetições; prancha em segundos.',
-  'Descansos padrão: compostos 120 s, isolados 90 s, abdômen 60 s — todos personalizáveis.',
-  'RIR 3–4 nas primeiras semanas, 2–3 depois e, em algumas séries das fases finais, 1–2.',
-  'A seleção de exercícios específicos e a ordem nas fichas.',
-  'A contagem de “séries diretas” considera apenas o músculo principal de cada exercício.',
+  'Programa de 12 semanas em 3 fases de 4 semanas, adaptado aos equipamentos disponíveis na academia (estação multifuncional, halteres, barras, caneleiras, polia, esteira e bicicleta). A duração é editável e o avanço nunca é automático.',
+  'Fases 1 e 2: Full Body A/B em três dias não consecutivos, alternando ABA e BAB. Fase 3: Upper/Lower em quatro dias, com a opção de manter Full Body em três dias.',
+  'Semana 1 com a 2ª série opcional; nas semanas 3–4, sugestão manual de evoluir para 10–12 repetições nos compostos e 12–15 nos isolados.',
+  'Faixas e descansos: compostos 8–12 repetições com 120 s, isolados 10–15 com 90 s, panturrilhas 12–20, prancha em segundos e abdômen com 60 s — todos personalizáveis.',
+  'RIR 3–4 na Fase 1, 2–3 na Fase 2 e cerca de 2 na Fase 3. A falha muscular nunca é exigida.',
+  'A seleção de exercícios, as alternativas sugeridas e a ordem nas fichas. Alternativas não são biomecanicamente idênticas.',
+  'A contagem de “séries diretas” considera apenas o músculo principal de cada exercício; séries unilaterais contam uma vez (os dois lados formam uma série).',
 ];
 
 function LinkOut({ href }: { href: string }) {
@@ -96,7 +96,8 @@ export default function ReferencesPage() {
     <div className="animate-fade-in">
       <PageHeader title="Referências" back />
       <p className="text-sm text-muted">
-        Estas publicações fundamentam o programa inicial. Os links abrem fora do app e precisam de internet; o restante do MyTraining funciona
+        Estas publicações fundamentam o programa. As fichas são uma aplicação prática de princípios gerais, não prescrições retiradas
+        diretamente dos estudos. Os links abrem fora do app e precisam de internet; o restante do MyTraining funciona
         offline.
       </p>
 

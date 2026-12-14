@@ -21,7 +21,7 @@ describe('inicialização do banco', () => {
   });
 
   it('não sobrescreve alterações do usuário e adiciona apenas novos padrões em atualizações', async () => {
-    await db.exercises.update('mesa-flexora', { name: 'Minha mesa flexora' });
+    await db.exercises.update('supino-halteres', { name: 'Meu supino' });
     await db.exercises.delete('rosca-alternada');
     await db.meta.put({ key: 'deletedSeedIds', value: ['rosca-martelo'] });
     await db.exercises.delete('rosca-martelo');
@@ -29,7 +29,7 @@ describe('inicialização do banco', () => {
     // Simula nova versão de seed.
     await db.meta.put({ key: 'seedVersion', value: SEED_VERSION - 1 });
     await ensureSeeded(db);
-    expect((await db.exercises.get('mesa-flexora'))?.name).toBe('Minha mesa flexora');
+    expect((await db.exercises.get('supino-halteres'))?.name).toBe('Meu supino');
     expect(await db.exercises.get('rosca-alternada')).toBeTruthy(); // novo padrão reinserido
     expect(await db.exercises.get('rosca-martelo')).toBeUndefined(); // excluído pelo usuário
     expect((await db.templates.get('p1-a'))?.name).toBe('Meu treino A');

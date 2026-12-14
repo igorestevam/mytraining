@@ -133,14 +133,14 @@ export function SubstituteSheet({
   const toast = useToast();
   const original = exercises.find((e) => e.id === ex?.exerciseId);
   const alternatives = useMemo(
-    () => (original?.alternatives ?? []).map((id) => exercises.find((e) => e.id === id)).filter((e): e is Exercise => !!e && !e.archived),
+    () => (original?.alternatives ?? []).map((id) => exercises.find((e) => e.id === id)).filter((e): e is Exercise => !!e && !e.archived && !e.unavailable),
     [original, exercises],
   );
   const filtered = useMemo(() => {
     const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
     const nq = norm(q.trim());
     return exercises
-      .filter((e) => !e.archived && e.id !== ex?.exerciseId)
+      .filter((e) => !e.archived && !e.unavailable && e.id !== ex?.exerciseId)
       .filter((e) => !nq || norm(e.name).includes(nq) || norm(MUSCLE_LABELS[e.primaryMuscle]).includes(nq))
       .slice(0, 60);
   }, [q, exercises, ex?.exerciseId]);
@@ -177,8 +177,9 @@ export function SubstituteSheet({
   return (
     <Sheet open onClose={onClose} title={`Substituir: ${ex.exerciseNameSnapshot}`}>
       <p className="mb-3 text-sm text-muted">
-        Exercícios substitutos podem ter estímulo e dificuldade diferentes. Ajuste a carga com cautela. Esta lista não é
-        indicação para lesões — em caso de dor, interrompa e procure avaliação.
+        As alternativas não são necessariamente equivalentes do ponto de vista biomecânico e podem ter estímulo e dificuldade
+        diferentes. Ajuste a resistência com cautela. Não use substituições para tratar dor ou lesão — em caso de dor, interrompa e
+        procure avaliação.
       </p>
       <Segmented label="Aplicar substituição a" value={scope} onChange={setScope} options={SCOPE_OPTIONS} />
       {alternatives.length > 0 && (

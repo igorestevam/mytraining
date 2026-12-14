@@ -13,6 +13,8 @@ import {
 } from '@/services/timerService';
 import { buildSession, computeSummary, type ExerciseParamsPatch } from './sessionLogic';
 import { createId } from '@/utils/id';
+import { phaseWeekNumber, toLocalDate } from '@/utils/date';
+import { resumeDeferredProgramUpdate } from '@/services/programUpdateService';
 
 export * from './sessionLogic';
 
@@ -45,6 +47,13 @@ async function loadExerciseMap(ids: string[]): Promise<Map<string, Exercise>> {
   return map;
 }
 
+/** Semana da fase ativa na data informada (null se a ficha não for da fase ativa). */
+async function currentPhaseWeek(phaseId: string, date: string): Promise<number | null> {
+  const settings = await db.settings.get('user');
+  if (!settings?.phaseStartedAt || settings.activePhaseId !== phaseId) return null;
+  return phaseWeekNumber(settings.phaseStartedAt, date);
+}
+
 /**
  * Inicia uma sessão (item 12): verifica sessão ativa, cria snapshot da ficha,
  * persiste e inicia o cronômetro — tudo em uma única transação.
@@ -54,14 +63,15 @@ export async function startSession(
   opts: { manual?: boolean; now?: number } = {},
 ): Promise<WorkoutSession> {
   const now = opts.now ?? Date.now();
-  return db.transaction('rw', [db.sessions, db.templates, db.exercises, db.phases], async () => {
+  return db.transaction('rw', [db.sessions, db.templates, db.exercises, db.phases, db.settings], async () => {
     const open = await db.sessions.where('status').anyOf([...OPEN_STATUSES]).first();
     if (open) throw new ActiveSessionExistsError(open.id);
     const template = await db.templates.get(templateId);
     if (!template) throw new Error('Ficha de treino não encontrada.');
     const exercises = await loadExerciseMap(template.exercises.map((e) => e.exerciseId));
     const phase = (await db.phases.get(template.phaseId)) ?? null;
-    const session = buildSession({ template, exercises, phase, now, manual: opts.manual });
+    const phaseWeek = await currentPhaseWeek(template.phaseId, toLocalDate(now));
+    const session = buildSession({ template, exercises, phase, now, manual: opts.manual, phaseWeek });
     await db.sessions.add(session);
     return session;
   });
@@ -141,6 +151,7 @@ export async function cancelSession(sessionId: string): Promise<void> {
     if (s.status === 'completed') throw new Error('Treinos finalizados não podem ser cancelados.');
     await db.sessions.delete(sessionId);
   });
+  await resumeDeferredProgramUpdate().catch(() => null);
 }
 
 /**
@@ -148,7 +159,7 @@ export async function cancelSession(sessionId: string): Promise<void> {
  * da ficha permanente atual. Alterações temporárias da sessão são descartadas.
  */
 export async function restartSession(sessionId: string, now = Date.now()): Promise<WorkoutSession> {
-  return db.transaction('rw', [db.sessions, db.templates, db.exercises, db.phases], async () => {
+  return db.transaction('rw', [db.sessions, db.templates, db.exercises, db.phases, db.settings], async () => {
     const old = await db.sessions.get(sessionId);
     if (!old || old.status === 'completed') throw new SessionNotFoundError();
     await db.sessions.delete(sessionId);
@@ -157,7 +168,8 @@ export async function restartSession(sessionId: string, now = Date.now()): Promi
     if (template) {
       const exercises = await loadExerciseMap(template.exercises.map((e) => e.exerciseId));
       const phase = (await db.phases.get(template.phaseId)) ?? null;
-      fresh = buildSession({ template, exercises, phase, now, manual: old.manual });
+      const phaseWeek = old.phaseWeek ?? (await currentPhaseWeek(template.phaseId, old.workoutDate));
+      fresh = buildSession({ template, exercises, phase, now, manual: old.manual, phaseWeek });
     } else {
       // Ficha excluída: reaproveita o snapshot, zerando o progresso.
       fresh = {
@@ -167,7 +179,14 @@ export async function restartSession(sessionId: string, now = Date.now()): Promi
           ...e,
           skipped: false,
           status: 'pending',
-          sets: e.sets.map((s) => ({ ...s, status: 'pending', completedAt: null, actualReps: null, actualDurationSeconds: null })),
+          sets: e.sets.map((s) => ({
+            ...s,
+            status: 'pending',
+            completedAt: null,
+            actualReps: null,
+            actualDurationSeconds: null,
+            sides: s.sides ? { left: false, right: false } : s.sides,
+          })),
         })),
         warmupStatus: 'pending',
         currentExerciseIndex: 0,
@@ -198,7 +217,7 @@ export interface FinishInput {
  * duplicados (RN20) — a própria sessão passa a ser o registro de histórico.
  */
 export async function finishSession(sessionId: string, input: FinishInput, now = Date.now()): Promise<WorkoutSession> {
-  return db.transaction('rw', db.sessions, async () => {
+  const result = await db.transaction('rw', db.sessions, async () => {
     const s = await db.sessions.get(sessionId);
     if (!s) throw new SessionNotFoundError();
     if (s.status === 'completed') return s;
@@ -216,6 +235,8 @@ export async function finishSession(sessionId: string, input: FinishInput, now =
     await db.sessions.put(finished);
     return finished;
   });
+  await resumeDeferredProgramUpdate().catch(() => null);
+  return result;
 }
 
 export async function deleteHistorySession(sessionId: string): Promise<void> {
@@ -230,13 +251,19 @@ export async function deleteHistorySession(sessionId: string): Promise<void> {
 // Descanso
 // ---------------------------------------------------------------------------
 
-export function startRestManually(sessionId: string, exIdx: number, defaultRestSeconds: number, now = Date.now()) {
+export function startRestManually(
+  sessionId: string,
+  exIdx: number,
+  defaultRestSeconds: number,
+  now = Date.now(),
+  overrideSeconds?: number,
+) {
   return mutateSession(
     sessionId,
     (s, n) => {
       const ex = s.exerciseSnapshots[exIdx];
       if (!ex) return s;
-      const seconds = ex.restSeconds > 0 ? ex.restSeconds : defaultRestSeconds;
+      const seconds = overrideSeconds ?? (ex.restSeconds > 0 ? ex.restSeconds : defaultRestSeconds);
       const timer = createRestTimer(s.id, ex.id, null, seconds * 1000, n);
       return { ...s, restTimer: s.status === 'paused' ? pauseRest({ ...timer }, n) : timer };
     },

@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db';
 import { usePhases, useTemplates } from '@/hooks/useData';
 import { Button, Card, inputClass, Segmented } from '@/components/common/ui';
-import { WEEKDAY_LABELS } from '@/constants';
+import { PROGRAM_START_DATE, WEEKDAY_LABELS } from '@/constants';
 import { setScheduleEntry } from '@/services/scheduleService';
 import { activatePhase } from '@/services/programService';
 import { updateSettings } from '@/services/settingsService';
@@ -16,6 +16,11 @@ import type { Weekday } from '@/types';
 import { isStandalone } from '@/utils/platform';
 
 const STEPS = 5;
+
+/** A Fase 1 começou em 14/12/2026 (primeiro treino realizado). */
+function inProgramWindow(today: string): boolean {
+  return today >= PROGRAM_START_DATE && today <= addDays(PROGRAM_START_DATE, 27);
+}
 
 /** Primeira utilização: curta, sem questionários e sem dados pessoais desnecessários (item 39). */
 export function OnboardingPage() {
@@ -44,7 +49,7 @@ export function OnboardingPage() {
     setBusy(true);
     try {
       const today = toLocalDate();
-      await activatePhase('phase-1', startWhen === 'today' ? today : addDays(mondayOf(today), 7));
+      await activatePhase('phase-1', startWhen === 'today' ? (inProgramWindow(today) ? PROGRAM_START_DATE : today) : addDays(mondayOf(today), 7));
       await updateSettings({ displayName: name.trim().slice(0, 40), onboardingCompleted: true });
       setPersisted(await requestPersistentStorage());
       setStep(STEPS);
@@ -193,7 +198,7 @@ export function OnboardingPage() {
                 value={startWhen}
                 onChange={setStartWhen}
                 options={[
-                  { value: 'today', label: 'Nesta semana' },
+                  { value: 'today', label: inProgramWindow(toLocalDate()) ? 'Desde 14/12/2026' : 'Nesta semana' },
                   { value: 'monday', label: 'Próxima segunda' },
                 ]}
               />

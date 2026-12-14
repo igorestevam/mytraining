@@ -7,7 +7,7 @@ test('importa vídeo local, reproduz offline e exclui', async ({ page, context, 
   const video = await makeTestVideo(browser, resolve(info.project.outputDir, 'fixtures-video'));
   await setupFresh(page);
 
-  await page.goto('/exercicios/leg-press-45');
+  await page.goto('/exercicios/leg-press-horizontal');
   await expect(page.getByRole('button', { name: 'Adicionar vídeo' })).toBeVisible();
   await page.getByTestId('video-input').setInputFiles(video);
   await expect(page.getByTestId('exercise-video')).toBeVisible({ timeout: 20_000 });
@@ -49,15 +49,15 @@ test('importa vídeo local, reproduz offline e exclui', async ({ page, context, 
 
   // Gerenciamento: aparece em Ajustes → Vídeos e pode ser excluído.
   await page.goto('/ajustes/videos');
-  await expect(page.getByText('Leg press 45°')).toBeVisible();
-  await page.getByRole('button', { name: /Excluir vídeo de Leg press/ }).click();
+  await expect(page.getByText('Leg press horizontal')).toBeVisible();
+  await page.getByRole('button', { name: /Excluir vídeo de Leg press horizontal/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
   await expect(page.getByText('Nenhum vídeo importado')).toBeVisible();
 });
 
 test('rejeita arquivo que não é vídeo', async ({ page }, info) => {
   await setupFresh(page);
-  await page.goto('/exercicios/leg-press-45');
+  await page.goto('/exercicios/leg-press-horizontal');
   await page.getByTestId('video-input').setInputFiles({ name: 'script.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') });
   await expect(page.getByRole('alert').or(page.getByText(/formato|não é compatível|não é um vídeo/i)).first()).toBeVisible();
   await expect(page.getByTestId('exercise-video')).toHaveCount(0);

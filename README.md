@@ -24,6 +24,8 @@ Worker só é gerado no build de produção.
 
 ```bash
 npm test           # testes unitários e de integração (Vitest + fake-indexeddb)
+npm run lint       # ESLint (TypeScript + regras de hooks do React)
+npm run typecheck  # verificação de tipos
 npm run test:e2e   # testes de ponta a ponta (Playwright, sobre o build de produção)
 ```
 
@@ -109,6 +111,24 @@ scripts/        geração local dos ícones
   armazenadas sem recompressão, CRC calculado em streaming).
 - Atualização do app só quando o usuário toca em "Atualizar" e nunca durante
   um treino; migrações e novos padrões não sobrescrevem dados do usuário.
+
+## Versão 1.1 — fichas para os equipamentos da academia
+
+- Programa de 12 semanas iniciado em 14/12/2026 (Fase 1 em Full Body A/B com
+  alternância ABA/BAB; Fase 2 Full Body com mais volume; Fase 3 Upper/Lower em
+  4 dias ou Full Body em 3 dias), usando estação multifuncional, halteres,
+  barras, caneleiras, polia, esteira e bicicleta.
+- Exercícios unilaterais (por braço/perna) com registro de cada lado; a série
+  conta uma vez e o descanso completo começa após os dois lados.
+- Cronômetro de execução para exercícios isométricos (prancha).
+- Semana 1 com a 2ª série opcional; registro posterior de treinos feitos sem o
+  cronômetro (duração opcional, fora da média quando não informada).
+- Migração versionada e idempotente (`meta.seedVersion` = 2 e
+  `meta.programVersion` = 2) com o mesmo banco IndexedDB: fichas padrão intactas
+  são atualizadas; fichas personalizadas só são substituídas com autorização
+  (guardando cópia "(anterior)"); com treino em andamento a troca é adiada;
+  exercícios sem equipamento ficam marcados como indisponíveis (nunca apagados).
+  O conteúdo padrão da 1.0 está congelado em `tests/unit/fixtures/v1`.
 
 ## Limitações conhecidas
 

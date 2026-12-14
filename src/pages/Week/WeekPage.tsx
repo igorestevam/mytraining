@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
+  CalendarCheck,
   BedDouble,
   CalendarClock,
   CheckCircle2,
@@ -251,6 +252,11 @@ export default function WeekPage() {
                 {t && p.date === today && !open && daySessions.length === 0 && (
                   <Button variant="primary" size="lg" full icon={Play} onClick={() => void start(t.id)}>
                     Iniciar treino
+                  </Button>
+                )}
+                {t && p.date <= today && daySessions.length === 0 && (
+                  <Button full icon={CalendarCheck} onClick={() => navigate(`/historico/registrar?data=${p.date}&ficha=${t.id}`)}>
+                    Registrar treino realizado
                   </Button>
                 )}
                 {t && p.date !== today && !open && (

@@ -3,8 +3,12 @@ import type { Exercise, LocalDate, TrainingPhase, WeeklySchedule, WorkoutExercis
 import { createId } from '@/utils/id';
 import { toLocalDate } from '@/utils/date';
 import { buildSeedPhases, buildSeedTemplates } from '@/db/seed';
-import { SEED_SCHEDULE } from '@/db/seed/program';
-import { SEED_EXERCISES } from '@/db/seed/exercises';
+import { PHASE3_SCHEDULES, SEED_SCHEDULE, type Phase3Split } from '@/db/seed/program';
+import { scheduleFingerprint } from '@/db/seed/fingerprint';
+import { SEED_EXERCISES, UNAVAILABLE_EXERCISE_IDS } from '@/db/seed/exercises';
+import { templateFingerprint } from '@/db/seed/fingerprint';
+import { V1_TEMPLATE_FP } from '@/db/seed/legacyV1';
+import { PROGRAM_VERSION } from '@/db/seed/programUpdate';
 import { defaultWorkoutItem } from './exerciseService';
 
 // ---------------------------------------------------------------------------
@@ -151,6 +155,83 @@ export async function raiseSetsToSuggested(phaseId: string): Promise<number> {
   return changed;
 }
 
+/** Divisão atual da Fase 3 (null se os dias foram personalizados). */
+export function currentPhase3Split(entries: WeeklySchedule[]): Phase3Split | null {
+  const fp = (list: WeeklySchedule[]) =>
+    [...list].sort((a, b) => a.weekday - b.weekday).map((e) => scheduleFingerprint(e)).join('|');
+  const current = fp(entries.filter((e) => e.phaseId === 'phase-3'));
+  for (const split of Object.keys(PHASE3_SCHEDULES) as Phase3Split[]) {
+    if (fp(PHASE3_SCHEDULES[split]) === current) return split;
+  }
+  return null;
+}
+
+/** Troca os dias da Fase 3 entre Upper/Lower (4 dias) e Full Body (3 dias). */
+export async function setPhase3Split(split: Phase3Split): Promise<void> {
+  await db.transaction('rw', db.schedule, async () => {
+    await db.schedule.where('phaseId').equals('phase-3').delete();
+    await db.schedule.bulkPut(PHASE3_SCHEDULES[split].map((s) => ({ ...s })));
+  });
+}
+
+/** Itens que a progressão de faixas alteraria (para mostrar a dica apenas quando útil). */
+export function repRangeChanges(
+  templates: WorkoutTemplate[],
+  exercises: Map<string, Pick<Exercise, 'category'>>,
+  progression: NonNullable<TrainingPhase['repRangeProgression']>,
+): number {
+  let n = 0;
+  for (const t of templates) {
+    for (const e of t.exercises) {
+      const target = rangeFor(e, exercises, progression);
+      if (target && ((e.targetRepsMax ?? 0) < target[1] || (e.targetRepsMin ?? 0) < target[0])) n++;
+    }
+  }
+  return n;
+}
+
+function rangeFor(
+  e: WorkoutExercise,
+  exercises: Map<string, Pick<Exercise, 'category'>>,
+  progression: NonNullable<TrainingPhase['repRangeProgression']>,
+): [number, number] | null {
+  if (e.measurementType !== 'reps') return null;
+  const category = exercises.get(e.exerciseId)?.category;
+  if (category === 'composto') return progression.composto;
+  if (category === 'isolado') return progression.isolado;
+  return null; // core e exercícios por tempo permanecem como estão
+}
+
+/**
+ * Semanas 3–4 da Fase 1: aplica as faixas sugeridas (ex.: 10–12 nos compostos e 12–15 nos
+ * isolados) às fichas da fase. Manual e com confirmação; nunca reduz uma faixa já maior.
+ */
+export async function applyRepRangeProgression(phaseId: string): Promise<number> {
+  let changed = 0;
+  await db.transaction('rw', [db.templates, db.phases, db.exercises], async () => {
+    const phase = await db.phases.get(phaseId);
+    const progression = phase?.repRangeProgression;
+    if (!progression) return;
+    const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]));
+    const templates = await db.templates.where('phaseId').equals(phaseId).toArray();
+    for (const t of templates) {
+      let touched = false;
+      const items = t.exercises.map((e) => {
+        const target = rangeFor(e, exercises, progression);
+        if (!target) return e;
+        const min = Math.max(e.targetRepsMin ?? 0, target[0]);
+        const max = Math.max(e.targetRepsMax ?? 0, target[1]);
+        if (min === e.targetRepsMin && max === e.targetRepsMax) return e;
+        touched = true;
+        changed += 1;
+        return { ...e, targetRepsMin: Math.min(min, max), targetRepsMax: max };
+      });
+      if (touched) await db.templates.put({ ...t, exercises: items, updatedAt: Date.now() });
+    }
+  });
+  return changed;
+}
+
 // ---------------------------------------------------------------------------
 // Fases
 // ---------------------------------------------------------------------------
@@ -274,43 +355,82 @@ export async function deletePhase(id: string): Promise<void> {
 }
 
 /**
- * Restaura as fases, fichas e cronograma padrão (IDs originais). Não toca em
- * históricos, vídeos ou fases criadas pelo usuário. Opcionalmente restaura os
- * exercícios padrão mantendo os vídeos associados.
+ * Restaura as fases, fichas e cronograma padrão (programa V1.1, IDs originais). Não toca em
+ * históricos, vídeos, fichas criadas pelo usuário ou fases criadas pelo usuário.
+ * Com keepCopies, fichas padrão personalizadas são guardadas como cópias "(anterior)".
+ * Opcionalmente restaura os textos dos exercícios padrão mantendo os vídeos associados.
  */
-export async function restoreDefaultProgram(opts: { includeExercises: boolean }): Promise<void> {
+export async function restoreDefaultProgram(opts: { includeExercises: boolean; keepCopies?: boolean }): Promise<{ copies: number }> {
   const now = Date.now();
-  await db.transaction('rw', [db.phases, db.templates, db.schedule, db.exercises, db.overrides], async () => {
+  return db.transaction('rw', [db.phases, db.templates, db.schedule, db.exercises, db.overrides, db.meta], async () => {
     const seedTemplates = buildSeedTemplates(now);
     const seedPhases = buildSeedPhases(now);
+    const seedIds = new Set([...seedTemplates.map((t) => t.id), ...Object.keys(V1_TEMPLATE_FP)]);
+    const fpById = new Map(seedTemplates.map((t) => [t.id, templateFingerprint(t)]));
+
+    // Cópias das fichas padrão personalizadas.
+    const copiesByPhase = new Map<string, string[]>();
+    let copies = 0;
+    if (opts.keepCopies) {
+      for (const id of seedIds) {
+        const t = await db.templates.get(id);
+        if (!t) continue;
+        const fp = templateFingerprint(t);
+        if (fp === fpById.get(id) || fp === V1_TEMPLATE_FP[id]) continue;
+        const copy: WorkoutTemplate = {
+          ...structuredClone(t),
+          id: createId('tpl'),
+          name: `${t.name} (anterior)`,
+          isDefault: false,
+          exercises: t.exercises.map((e) => ({ ...e, id: createId('we') })),
+          createdAt: now,
+          updatedAt: now,
+        };
+        await db.templates.add(copy);
+        copiesByPhase.set(t.phaseId, [...(copiesByPhase.get(t.phaseId) ?? []), copy.id]);
+        copies++;
+      }
+    }
+
     for (const p of seedPhases) {
-      await db.templates.where('phaseId').equals(p.id).delete();
+      const existing = await db.phases.get(p.id);
+      const userTemplates: string[] = [];
+      for (const id of existing?.workoutTemplateIds ?? []) {
+        if (!seedIds.has(id) && (await db.templates.get(id))) userTemplates.push(id);
+      }
+      p.workoutTemplateIds = [...p.workoutTemplateIds, ...userTemplates, ...(copiesByPhase.get(p.id) ?? [])];
+      if (existing) p.createdAt = existing.createdAt;
       await db.schedule.where('phaseId').equals(p.id).delete();
     }
+    await db.templates.bulkDelete([...seedIds]);
     await db.templates.bulkPut(seedTemplates);
     await db.phases.bulkPut(seedPhases);
     await db.schedule.bulkPut(SEED_SCHEDULE.map((s) => ({ ...s })));
     await db.overrides.clear();
-    if (opts.includeExercises) {
-      for (const e of SEED_EXERCISES) {
-        const existing = await db.exercises.get(e.id);
+
+    for (const e of SEED_EXERCISES) {
+      const existing = await db.exercises.get(e.id);
+      if (opts.includeExercises || !existing) {
         await db.exercises.put({
-          ...e,
+          ...existing,
+          ...structuredClone(e),
           mediaId: existing?.mediaId ?? null,
           archived: false,
           isDefault: true,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
         });
-      }
-    } else {
-      // Garante que exercícios usados pelas fichas padrão existam e estejam ativos.
-      for (const e of SEED_EXERCISES) {
-        const existing = await db.exercises.get(e.id);
-        if (!existing) {
-          await db.exercises.add({ ...e, mediaId: null, archived: false, isDefault: true, createdAt: now, updatedAt: now });
-        }
+      } else if (existing.archived) {
+        // Garante que exercícios usados pelas fichas padrão estejam ativos.
+        await db.exercises.update(e.id, { archived: false, updatedAt: now });
       }
     }
+    for (const id of UNAVAILABLE_EXERCISE_IDS) {
+      const ex = await db.exercises.get(id);
+      if (ex?.isDefault && !ex.unavailable) await db.exercises.update(id, { unavailable: true, updatedAt: now });
+    }
+    await db.meta.put({ key: 'programVersion', value: PROGRAM_VERSION });
+    await db.meta.delete('pendingProgramUpdate');
+    return { copies };
   });
 }

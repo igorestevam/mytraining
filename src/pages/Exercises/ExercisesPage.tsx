@@ -80,6 +80,7 @@ export default function ExercisesPage() {
                 <div className="flex items-center gap-1.5 truncate font-semibold">
                   {e.name}
                   {e.archived && <Archive className="size-4 text-warning" aria-label="arquivado" />}
+                  {e.unavailable && <span className="text-xs font-normal text-warning">(indisponível)</span>}
                 </div>
                 <div className="truncate text-sm text-muted">
                   {MUSCLE_LABELS[e.primaryMuscle]} · {e.equipment.map((x) => EQUIPMENT_LABELS[x]).join(', ') || '—'}

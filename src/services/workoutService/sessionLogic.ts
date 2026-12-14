@@ -22,7 +22,9 @@ import { createRestTimer } from '@/services/timerService';
 
 type RestSettings = Pick<UserSettings, 'automaticRestTimer' | 'defaultRestSeconds'>;
 
-function buildSet(order: number, src: Pick<WorkoutExercise, 'targetRepsMin' | 'targetRepsMax' | 'targetDurationMinSeconds' | 'targetDurationSeconds'>): SessionSet {
+type SetTargets = Pick<WorkoutExercise, 'targetRepsMin' | 'targetRepsMax' | 'targetDurationMinSeconds' | 'targetDurationSeconds'>;
+
+function buildSet(order: number, src: SetTargets, unilateral = false, optional = false): SessionSet {
   return {
     id: createId('set'),
     order,
@@ -34,15 +36,29 @@ function buildSet(order: number, src: Pick<WorkoutExercise, 'targetRepsMin' | 't
     actualDurationSeconds: null,
     status: 'pending',
     completedAt: null,
+    sides: unilateral ? { left: false, right: false } : null,
+    optional,
   };
+}
+
+type ExerciseRef = Pick<Exercise, 'id' | 'name' | 'primaryMuscle' | 'category'> & Partial<Pick<Exercise, 'laterality' | 'sideUnit'>>;
+
+export interface BuildExerciseOptions {
+  /** Séries a partir desta posição (0 = primeira) são opcionais. null = nenhuma. */
+  optionalFromIndex?: number | null;
 }
 
 export function buildSessionExercise(
   item: WorkoutExercise,
-  exercise: Pick<Exercise, 'id' | 'name' | 'primaryMuscle' | 'category'> | undefined,
+  exercise: ExerciseRef | undefined,
   order: number,
+  opts: BuildExerciseOptions = {},
 ): SessionExercise {
-  const sets = Array.from({ length: Math.max(0, item.plannedSets) }, (_, i) => buildSet(i, item));
+  const unilateral = exercise?.laterality === 'unilateral';
+  const optFrom = opts.optionalFromIndex ?? null;
+  const sets = Array.from({ length: Math.max(0, item.plannedSets) }, (_, i) =>
+    buildSet(i, item, unilateral, optFrom !== null && i >= optFrom),
+  );
   return {
     id: createId('sx'),
     exerciseId: item.exerciseId,
@@ -50,6 +66,8 @@ export function buildSessionExercise(
     exerciseNameSnapshot: exercise?.name ?? 'Exercício removido',
     muscleSnapshot: exercise?.primaryMuscle ?? 'core',
     categorySnapshot: exercise?.category ?? 'isolado',
+    unilateral,
+    sideUnit: unilateral ? (exercise?.sideUnit ?? 'lado') : null,
     order,
     plannedSets: sets.length,
     measurementType: item.measurementType,
@@ -69,11 +87,21 @@ export interface BuildSessionInput {
   now: number;
   manual?: boolean;
   id?: string;
+  /** Semana da fase na data do treino (define séries opcionais da semana 1). */
+  phaseWeek?: number | null;
+}
+
+/** Na semana 1 da Fase 1, a partir da 2ª série cada série é opcional. */
+export function optionalFromIndexFor(phase: Pick<TrainingPhase, 'optionalExtraSetsUntilWeek'> | null, phaseWeek: number | null | undefined): number | null {
+  const until = phase?.optionalExtraSetsUntilWeek ?? null;
+  if (until === null || !phaseWeek || phaseWeek > until) return null;
+  return 1;
 }
 
 /** Cria uma sessão com snapshot independente da ficha (RN07). */
-export function buildSession({ template, exercises, phase, now, manual = false, id }: BuildSessionInput): WorkoutSession {
+export function buildSession({ template, exercises, phase, now, manual = false, id, phaseWeek = null }: BuildSessionInput): WorkoutSession {
   const items = [...template.exercises].sort((a, b) => a.order - b.order);
+  const optionalFromIndex = optionalFromIndexFor(phase, phaseWeek);
   return {
     id: id ?? createId('session'),
     workoutTemplateId: template.id,
@@ -82,7 +110,8 @@ export function buildSession({ template, exercises, phase, now, manual = false, 
     workoutNameSnapshot: template.name,
     workoutDate: toLocalDate(now),
     manual,
-    exerciseSnapshots: items.map((it, i) => buildSessionExercise(it, exercises.get(it.exerciseId), i)),
+    phaseWeek,
+    exerciseSnapshots: items.map((it, i) => buildSessionExercise(it, exercises.get(it.exerciseId), i, { optionalFromIndex })),
     warmupNotesSnapshot: template.warmupNotes,
     warmupStatus: 'pending',
     currentExerciseIndex: 0,
@@ -101,10 +130,17 @@ export function buildSession({ template, exercises, phase, now, manual = false, 
   };
 }
 
+/** Séries que contam no planejado: as obrigatórias e as opcionais efetivamente realizadas. */
+export function countedSets(sets: SessionSet[]): SessionSet[] {
+  return sets.filter((s) => !s.optional || s.status === 'done');
+}
+
 export function deriveExerciseStatus(ex: Pick<SessionExercise, 'sets' | 'skipped'>): SessionExerciseStatus {
-  const total = ex.sets.length;
-  const done = ex.sets.filter((s) => s.status === 'done').length;
-  const pending = ex.sets.filter((s) => s.status === 'pending').length;
+  const counted = countedSets(ex.sets);
+  const total = counted.length;
+  const done = counted.filter((s) => s.status === 'done').length;
+  const pending = counted.filter((s) => s.status === 'pending').length;
+  if (total === 0 && ex.sets.length > 0) return ex.skipped ? 'skipped' : 'pending';
   if (ex.skipped && done === 0) return 'skipped';
   if (total === 0) return 'pending';
   if (pending === 0 && done === total) return 'completed';
@@ -136,9 +172,10 @@ export function computeSummary(session: Pick<WorkoutSession, 'exerciseSnapshots'
   let exercisesCompleted = 0;
   let exercisesSkipped = 0;
   for (const ex of session.exerciseSnapshots) {
-    plannedSets += ex.sets.length;
-    completedSets += ex.sets.filter((s) => s.status === 'done').length;
-    skippedSets += ex.sets.filter((s) => s.status === 'skipped').length;
+    const counted = countedSets(ex.sets);
+    plannedSets += counted.length;
+    completedSets += counted.filter((s) => s.status === 'done').length;
+    skippedSets += counted.filter((s) => s.status === 'skipped').length;
     const st = deriveExerciseStatus(ex);
     if (st === 'completed' || st === 'partial') exercisesCompleted += 1;
     if (st === 'skipped') exercisesSkipped += 1;
@@ -161,6 +198,12 @@ export function hasPendingSets(session: WorkoutSession): boolean {
 
 export function isSessionFullyDone(session: WorkoutSession): boolean {
   return !hasPendingSets(session);
+}
+
+/** Apenas séries opcionais continuam pendentes (o treino pode ser finalizado sem falha). */
+export function onlyOptionalPending(session: WorkoutSession): boolean {
+  const pending = session.exerciseSnapshots.flatMap((e) => e.sets.filter((s) => s.status === 'pending'));
+  return pending.length > 0 && pending.every((s) => s.optional);
 }
 
 /** Próximo exercício com séries pendentes a partir de `from` (com volta ao início). */
@@ -200,6 +243,7 @@ export function completeSet(
             ...s,
             status: 'done',
             completedAt: now,
+            sides: s.sides ? { left: true, right: true } : s.sides,
             actualReps: opts.actualReps ?? s.actualReps,
             actualDurationSeconds: opts.actualDurationSeconds ?? s.actualDurationSeconds,
           }
@@ -235,6 +279,50 @@ export function completeNextSet(session: WorkoutSession, now: number, settings: 
   return completeSet(session, idx, set.id, now, settings);
 }
 
+export type Side = 'left' | 'right';
+
+/**
+ * Exercícios unilaterais: registra um lado da série. Quando os dois lados estão feitos,
+ * a série é concluída (uma única série no volume) e o descanso completo começa.
+ * Desmarcar um lado de uma série concluída a reabre.
+ */
+export function toggleSide(
+  session: WorkoutSession,
+  exIdx: number,
+  setId: string,
+  side: Side,
+  now: number,
+  settings: RestSettings,
+): WorkoutSession {
+  const ex = session.exerciseSnapshots[exIdx];
+  const set = ex?.sets.find((s) => s.id === setId);
+  if (!ex || !set || set.status === 'skipped') return session;
+  const sides = set.sides ?? { left: set.status === 'done', right: set.status === 'done' };
+  const nextSides = { ...sides, [side]: !sides[side] };
+  if (set.status === 'done') {
+    const reopened = undoSet(session, exIdx, setId, now);
+    return withExercise(reopened, exIdx, (e) => ({
+      ...e,
+      sets: e.sets.map((s) => (s.id === setId ? { ...s, sides: nextSides } : s)),
+    }));
+  }
+  if (nextSides.left && nextSides.right) return completeSet(session, exIdx, setId, now, settings);
+  return {
+    ...withExercise(session, exIdx, (e) => ({
+      ...e,
+      skipped: false,
+      sets: e.sets.map((s) => (s.id === setId ? { ...s, sides: nextSides } : s)),
+    })),
+    currentExerciseIndex: exIdx,
+    updatedAt: now,
+  };
+}
+
+/** Próxima série pendente do exercício (para o botão principal e lados). */
+export function nextPendingSet(ex: SessionExercise | undefined): SessionSet | undefined {
+  return ex?.sets.find((s) => s.status === 'pending');
+}
+
 export function undoSet(session: WorkoutSession, exIdx: number, setId: string, now: number): WorkoutSession {
   const ex = session.exerciseSnapshots[exIdx];
   const set = ex?.sets.find((s) => s.id === setId);
@@ -243,7 +331,9 @@ export function undoSet(session: WorkoutSession, exIdx: number, setId: string, n
     ...e,
     skipped: false,
     sets: e.sets.map((s) =>
-      s.id === setId ? { ...s, status: 'pending', completedAt: null, actualReps: null, actualDurationSeconds: null } : s,
+      s.id === setId
+        ? { ...s, status: 'pending', completedAt: null, actualReps: null, actualDurationSeconds: null, sides: s.sides ? { left: false, right: false } : s.sides }
+        : s,
     ),
   }));
   if (next.restTimer && next.restTimer.setId === setId) next = { ...next, restTimer: null };
@@ -334,7 +424,7 @@ export function addSet(session: WorkoutSession, exIdx: number, now: number): Wor
         targetDurationMinSeconds: null,
         targetDurationSeconds: null,
       };
-      return { ...e, skipped: false, sets: [...e.sets, buildSet(e.sets.length, template)] };
+      return { ...e, skipped: false, sets: [...e.sets, buildSet(e.sets.length, template, !!e.unilateral)] };
     }),
     updatedAt: now,
   };
@@ -398,7 +488,7 @@ export function updateExerciseParams(
             targetDurationMinSeconds: patch.targetDurationMinSeconds ?? null,
             targetDurationSeconds: patch.targetDurationSeconds ?? null,
           };
-          sets = [...sets, buildSet(sets.length, ref)];
+          sets = [...sets, buildSet(sets.length, ref, !!e.unilateral)];
         }
         while (sets.length > target) {
           let idx = -1;
@@ -462,24 +552,35 @@ export function moveExercise(session: WorkoutSession, from: number, to: number, 
 export function substituteExercise(
   session: WorkoutSession,
   exIdx: number,
-  replacement: Pick<Exercise, 'id' | 'name' | 'primaryMuscle' | 'category'>,
+  replacement: ExerciseRef,
   now: number,
 ): WorkoutSession {
   const ex = session.exerciseSnapshots[exIdx];
   if (!ex || ex.exerciseId === replacement.id) return session;
   const doneCount = ex.sets.filter((s) => s.status === 'done').length;
+  const unilateral = replacement.laterality === 'unilateral';
   const base = {
     exerciseId: replacement.id,
     exerciseNameSnapshot: replacement.name,
     muscleSnapshot: replacement.primaryMuscle,
     categorySnapshot: replacement.category,
+    unilateral,
+    sideUnit: unilateral ? (replacement.sideUnit ?? 'lado') : null,
   };
+  const freshSides = unilateral ? { left: false, right: false } : null;
   if (doneCount === 0) {
     const next = withExercise(session, exIdx, (e) => ({
       ...e,
       ...base,
       skipped: false,
-      sets: e.sets.map((s) => ({ ...s, status: 'pending' as const, completedAt: null, actualReps: null, actualDurationSeconds: null })),
+      sets: e.sets.map((s) => ({
+        ...s,
+        status: 'pending' as const,
+        completedAt: null,
+        actualReps: null,
+        actualDurationSeconds: null,
+        sides: freshSides,
+      })),
     }));
     return { ...next, restTimer: next.restTimer?.exerciseId === ex.id ? null : next.restTimer, updatedAt: now };
   }
@@ -490,7 +591,7 @@ export function substituteExercise(
     ...ex,
     ...base,
     id: createId('sx'),
-    sets: remaining.map((s, i) => ({ ...s, id: createId('set'), order: i })),
+    sets: remaining.map((s, i) => ({ ...s, id: createId('set'), order: i, sides: freshSides })),
     plannedSets: remaining.length,
     skipped: false,
     status: 'pending',

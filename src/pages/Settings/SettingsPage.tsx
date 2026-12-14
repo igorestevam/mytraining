@@ -61,18 +61,19 @@ export default function SettingsPage() {
   const ready = offlineReady || precached === true;
 
   async function onRestoreDefaults() {
+    if (open) return toast('Finalize ou cancele o treino em andamento antes.', 'warning');
     const choice = await choose({
       title: 'Restaurar fichas padrão',
       message:
-        'As 3 fases padrão, suas fichas e dias de treino voltam ao modelo original. Seu histórico, seus vídeos e as fases que você criou são preservados.',
+        'As 3 fases padrão, suas fichas e dias de treino voltam ao programa atual (V1.1). Fichas padrão que você personalizou são guardadas como cópia "(anterior)". Seu histórico, seus vídeos, suas fichas e as fases que você criou são preservados.',
       options: [
         { value: 'program', label: 'Restaurar fases e fichas', primary: true },
         { value: 'all', label: 'Restaurar também os exercícios padrão', description: 'Textos dos exercícios padrão voltam ao original; vídeos são mantidos.' },
       ],
     });
     if (!choice) return;
-    await restoreDefaultProgram({ includeExercises: choice === 'all' });
-    toast('Fichas padrão restauradas.');
+    const { copies } = await restoreDefaultProgram({ includeExercises: choice === 'all', keepCopies: true });
+    toast(copies ? `Fichas padrão restauradas. ${copies} ficha(s) anterior(es) guardada(s) como cópia.` : 'Fichas padrão restauradas.');
   }
 
   async function onDeleteAll() {

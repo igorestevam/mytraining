@@ -5,9 +5,11 @@ import type {
   ExerciseMedia,
   MuscleGroup,
   PerceivedDifficulty,
+  RepRangeProgression,
   ScheduleOverride,
   SessionExercise,
   SessionSet,
+  SideUnit,
   TrainingPhase,
   UserSettings,
   WeeklySchedule,
@@ -16,7 +18,7 @@ import type {
   WorkoutSession,
   WorkoutTemplate,
 } from '@/types';
-import { DEFAULT_SETTINGS, DIFFICULTIES, EQUIPMENT_LIST, MUSCLE_GROUPS } from '@/constants';
+import { DEFAULT_SETTINGS, DIFFICULTIES, EQUIPMENT_LIST, MUSCLE_GROUPS, SIDE_UNITS } from '@/constants';
 import { isValidLocalDate } from '@/utils/date';
 
 /**
@@ -111,6 +113,22 @@ function oneOf<T extends string>(o: Obj, k: string, path: string, values: readon
 const asObj = (v: unknown, path: string): Obj => (isObj(v) ? v : fail(path, 'deve ser um objeto'));
 
 const MEASUREMENT = ['reps', 'duration'] as const;
+
+function optSideUnit(v: unknown): SideUnit | null {
+  return typeof v === 'string' && (SIDE_UNITS as string[]).includes(v) ? (v as SideUnit) : null;
+}
+
+function validateRangeProgression(v: unknown, p: string): RepRangeProgression | null {
+  if (!isObj(v)) return null;
+  const pair = (k: string): [number, number] => {
+    const a = v[k];
+    if (!Array.isArray(a) || a.length !== 2 || !a.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1000)) {
+      return fail(`${p}.${k}`, 'deve ser um par de números');
+    }
+    return [a[0] as number, a[1] as number];
+  };
+  return { fromWeek: num(v, 'fromWeek', p, { min: 1, max: 104 }), composto: pair('composto'), isolado: pair('isolado') };
+}
 const CATEGORIES: readonly ExerciseCategory[] = ['composto', 'isolado', 'core'];
 
 export function validateExercise(v: unknown, i: number): Exercise {
@@ -135,6 +153,9 @@ export function validateExercise(v: unknown, i: number): Exercise {
     alternatives: strArr(o, 'alternatives', p).filter((x) => /^[\w\-:.]+$/.test(x)),
     mediaId: optId(o, 'mediaId', p),
     archived: bool(o, 'archived', p, false),
+    laterality: oneOf(o, 'laterality', p, ['bilateral', 'unilateral'] as const, 'bilateral'),
+    sideUnit: optSideUnit(o.sideUnit),
+    unavailable: bool(o, 'unavailable', p, false),
     isDefault: bool(o, 'isDefault', p, false),
     createdAt: num(o, 'createdAt', p, { min: 0, fallback: 0 }),
     updatedAt: num(o, 'updatedAt', p, { min: 0, fallback: 0 }),
@@ -207,6 +228,8 @@ export function validatePhase(v: unknown, i: number): TrainingPhase {
     effortGuidelines: str(o, 'effortGuidelines', p, { fallback: '' }),
     progressionGuidelines: str(o, 'progressionGuidelines', p, { fallback: '' }),
     workoutTemplateIds: strArr(o, 'workoutTemplateIds', p),
+    optionalExtraSetsUntilWeek: optNum(o, 'optionalExtraSetsUntilWeek', p, { min: 0, max: 104 }),
+    repRangeProgression: validateRangeProgression(o.repRangeProgression, `${p}.repRangeProgression`),
     isDefault: bool(o, 'isDefault', p, false),
     createdAt: num(o, 'createdAt', p, { min: 0, fallback: 0 }),
     updatedAt: num(o, 'updatedAt', p, { min: 0, fallback: 0 }),
@@ -255,6 +278,8 @@ function validateSet(v: unknown, p: string): SessionSet {
     actualDurationSeconds: optNum(o, 'actualDurationSeconds', p, { min: 0 }),
     status: oneOf(o, 'status', p, ['pending', 'done', 'skipped'] as const),
     completedAt: optNum(o, 'completedAt', p, { min: 0 }),
+    sides: isObj(o.sides) ? { left: o.sides.left === true, right: o.sides.right === true } : null,
+    optional: o.optional === true,
   };
 }
 
@@ -267,6 +292,8 @@ function validateSessionExercise(v: unknown, p: string): SessionExercise {
     exerciseNameSnapshot: str(o, 'exerciseNameSnapshot', p, { max: 200 }),
     muscleSnapshot: oneOf(o, 'muscleSnapshot', p, MUSCLE_GROUPS as readonly MuscleGroup[], 'core'),
     categorySnapshot: oneOf(o, 'categorySnapshot', p, CATEGORIES, 'composto'),
+    unilateral: o.unilateral === true,
+    sideUnit: optSideUnit(o.sideUnit),
     order: num(o, 'order', p, { fallback: 0 }),
     plannedSets: num(o, 'plannedSets', p, { min: 0, fallback: 0 }),
     measurementType: oneOf(o, 'measurementType', p, MEASUREMENT, 'reps'),
@@ -321,6 +348,8 @@ export function validateSession(v: unknown, i: number): WorkoutSession {
     workoutNameSnapshot: str(o, 'workoutNameSnapshot', p, { max: 200 }),
     workoutDate,
     manual: bool(o, 'manual', p, false),
+    retroactive: o.retroactive === true,
+    phaseWeek: optNum(o, 'phaseWeek', p, { min: 1, max: 520 }),
     exerciseSnapshots: arr(o, 'exerciseSnapshots', p).map((e, j) => validateSessionExercise(e, `${p}.exerciseSnapshots[${j}]`)),
     warmupNotesSnapshot: str(o, 'warmupNotesSnapshot', p, { fallback: '' }),
     warmupStatus: oneOf(o, 'warmupStatus', p, ['pending', 'done', 'skipped'] as const, 'pending'),

@@ -57,12 +57,16 @@ export default function SessionDetailPage() {
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Fase</dt>
           <dd className="text-right">{s.phaseNameSnapshot ?? '—'}</dd>
-          <dt className="text-muted">Início</dt>
-          <dd className="text-right">{formatTime(s.startedAt)}</dd>
-          <dt className="text-muted">Término</dt>
-          <dd className="text-right">{s.finishedAt ? formatTime(s.finishedAt) : '—'}</dd>
+          {!s.retroactive && (
+            <>
+              <dt className="text-muted">Início</dt>
+              <dd className="text-right">{formatTime(s.startedAt)}</dd>
+              <dt className="text-muted">Término</dt>
+              <dd className="text-right">{s.finishedAt ? formatTime(s.finishedAt) : '—'}</dd>
+            </>
+          )}
           <dt className="text-muted">Duração ativa</dt>
-          <dd className="tabular text-right font-semibold">{formatDuration(s.durationMs)}</dd>
+          <dd className="tabular text-right font-semibold">{s.durationMs === null ? 'Não informada' : formatDuration(s.durationMs)}</dd>
           <dt className="text-muted">Exercícios concluídos</dt>
           <dd className="text-right">
             {sum?.exercisesCompleted ?? 0} de {sum?.exercisesTotal ?? 0}
@@ -81,6 +85,11 @@ export default function SessionDetailPage() {
           <dd className="text-right">{s.warmupStatus === 'done' ? 'Realizado' : s.warmupStatus === 'skipped' ? 'Pulado' : '—'}</dd>
         </dl>
         {s.manual && <p className="mt-3 text-xs text-muted">Treino iniciado manualmente (fora da programação).</p>}
+        {s.retroactive && (
+          <p className="mt-3 text-xs text-muted">
+            Registrado depois de realizado. Horário de início não registrado{s.durationMs === null ? ' e duração não informada (não entra na média de duração)' : ''}.
+          </p>
+        )}
         {s.notes && <p className="mt-3 rounded-2xl bg-surface p-3 text-sm">{s.notes}</p>}
       </Card>
 
@@ -92,12 +101,15 @@ export default function SessionDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold">{e.exerciseNameSnapshot}</div>
-                  <div className="text-xs text-muted">{MUSCLE_LABELS[e.muscleSnapshot]}</div>
+                  <div className="text-xs text-muted">
+                    {MUSCLE_LABELS[e.muscleSnapshot]}
+                    {e.unilateral ? ` · por ${e.sideUnit ?? 'lado'}` : ''}
+                  </div>
                 </div>
                 <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>
               </div>
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {e.sets.map((x) => (
+                {e.sets.filter((x) => !x.optional || x.status === 'done').map((x) => (
                   <li key={x.id} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${x.status === 'done' ? 'border-success/40 text-fg' : 'border-line text-muted'}`}>
                     {x.status === 'done' ? <Check className="size-3.5 text-success" aria-label="feita" /> : x.status === 'skipped' ? <CircleSlash className="size-3.5" aria-label="pulada" /> : <Minus className="size-3.5" aria-label="não feita" />}
                     {x.status === 'done' && (x.actualReps ?? x.actualDurationSeconds) !== null

@@ -1,5 +1,7 @@
 import { db } from '@/db';
 import { CURRENT_DB_VERSION } from '@/db/migrations';
+import { ensureSeeded } from '@/db/seed';
+import { PROGRAM_VERSION } from '@/db/seed/programUpdate';
 import { APP_VERSION } from '@/constants';
 import type {
   Exercise,
@@ -57,6 +59,8 @@ export interface BackupDocument {
   formatVersion: number;
   appVersion: string;
   dbVersion: number;
+  /** Versão do programa padrão (1 = versão 1.0; ausente em backups antigos). */
+  programVersion?: number;
   exportedAt: string;
   kind: 'json' | 'zip';
   includesVideos: boolean;
@@ -104,6 +108,7 @@ function makeDocument(data: BackupData, kind: 'json' | 'zip', exportedAt: Date):
     formatVersion: BACKUP_FORMAT_VERSION,
     appVersion: APP_VERSION,
     dbVersion: CURRENT_DB_VERSION,
+    programVersion: PROGRAM_VERSION,
     exportedAt: exportedAt.toISOString(),
     kind,
     includesVideos: kind === 'zip',
@@ -314,6 +319,10 @@ export function validateBackupDocument(raw: unknown): { document: BackupDocument
     formatVersion,
     appVersion: typeof raw.appVersion === 'string' ? raw.appVersion.slice(0, 40) : '?',
     dbVersion: typeof raw.dbVersion === 'number' ? raw.dbVersion : 1,
+    programVersion:
+      typeof raw.programVersion === 'number' && Number.isInteger(raw.programVersion) && raw.programVersion >= 1
+        ? Math.min(raw.programVersion, PROGRAM_VERSION)
+        : 1,
     exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt.slice(0, 40) : '',
     kind: raw.kind === 'zip' ? 'zip' : 'json',
     includesVideos: raw.includesVideos === true,
@@ -464,8 +473,13 @@ export async function restoreBackup(parsed: ParsedBackup): Promise<void> {
           await db.settings.put({ ...current, onboardingCompleted: true, updatedAt: now });
         }
         await db.meta.put({ key: 'lastRestoreAt', value: now });
+        // O conteúdo restaurado pode ser da versão 1.0: reaplica a atualização segura do conteúdo padrão.
+        await db.meta.put({ key: 'programVersion', value: parsed.document.programVersion ?? 1 });
+        await db.meta.put({ key: 'seedVersion', value: 1 });
+        await db.meta.delete('pendingProgramUpdate');
       },
     );
+    await ensureSeeded(db);
   } catch (err) {
     if (isQuotaError(err)) throw new StorageFullError();
     throw err;

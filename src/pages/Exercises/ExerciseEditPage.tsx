@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router';
 import { db } from '@/db';
 import { useExercises } from '@/hooks/useData';
 import { Button, Field, PageHeader, Segmented, inputClass } from '@/components/common/ui';
-import { CATEGORY_LABELS, EQUIPMENT_LABELS, EQUIPMENT_LIST, MUSCLE_GROUPS, MUSCLE_LABELS } from '@/constants';
+import { CATEGORY_LABELS, EQUIPMENT_LABELS, EQUIPMENT_LIST, MUSCLE_GROUPS, MUSCLE_LABELS, SIDE_UNITS, SIDE_UNIT_LABELS } from '@/constants';
 import { createExercise, updateExercise, validateExerciseDraft, type ExerciseDraft } from '@/services/exerciseService';
 import { useToast } from '@/contexts/ToastContext';
-import type { Equipment, ExerciseCategory, MuscleGroup } from '@/types';
+import type { Equipment, ExerciseCategory, Laterality, MuscleGroup, SideUnit } from '@/types';
 
 const EMPTY: ExerciseDraft = {
   name: '',
@@ -19,6 +19,8 @@ const EMPTY: ExerciseDraft = {
   commonMistakes: [],
   precautions: [],
   alternatives: [],
+  laterality: 'bilateral',
+  sideUnit: null,
 };
 
 const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -57,7 +59,20 @@ export default function ExerciseEditPage() {
     void db.exercises.get(id).then((e) => {
       if (!e) return;
       const { name, primaryMuscle, secondaryMuscles, equipment, category, description, instructions, commonMistakes, precautions, alternatives } = e;
-      setDraft({ name, primaryMuscle, secondaryMuscles, equipment, category, description, instructions, commonMistakes, precautions, alternatives });
+      setDraft({
+        name,
+        primaryMuscle,
+        secondaryMuscles,
+        equipment,
+        category,
+        description,
+        instructions,
+        commonMistakes,
+        precautions,
+        alternatives,
+        laterality: e.laterality ?? 'bilateral',
+        sideUnit: e.sideUnit ?? null,
+      });
       setText({ instructions: instructions.join('\n'), mistakes: commonMistakes.join('\n'), precautions: precautions.join('\n') });
       setLoaded(true);
     });
@@ -132,6 +147,29 @@ export default function ExerciseEditPage() {
             onChange={(v) => setDraft({ ...draft, category: v })}
             options={(Object.keys(CATEGORY_LABELS) as ExerciseCategory[]).map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
           />
+        </div>
+        <div>
+          <span className="mb-1 block text-sm text-muted">Execução</span>
+          <Segmented<Laterality>
+            label="Lateralidade"
+            value={draft.laterality ?? 'bilateral'}
+            onChange={(v) => setDraft({ ...draft, laterality: v, sideUnit: v === 'unilateral' ? (draft.sideUnit ?? 'lado') : null })}
+            options={[
+              { value: 'bilateral', label: 'Bilateral' },
+              { value: 'unilateral', label: 'Unilateral (um lado por vez)' },
+            ]}
+          />
+          {draft.laterality === 'unilateral' && (
+            <div className="mt-2">
+              <Segmented<SideUnit>
+                label="Contagem por"
+                value={draft.sideUnit ?? 'lado'}
+                onChange={(v) => setDraft({ ...draft, sideUnit: v })}
+                options={SIDE_UNITS.map((u) => ({ value: u, label: `por ${SIDE_UNIT_LABELS[u]}` }))}
+              />
+              <p className="mt-1 text-xs text-muted">Ex.: "2 séries de 10 por braço" = cada série tem 10 repetições de cada lado.</p>
+            </div>
+          )}
         </div>
         <Field label="Descrição">
           <textarea className={`${inputClass} min-h-20`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />

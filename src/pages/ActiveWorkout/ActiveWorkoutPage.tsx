@@ -38,6 +38,7 @@ import {
   getLastCompletedSet,
   isSessionFullyDone,
   mutateSession,
+  onlyOptionalPending,
   nextExerciseWithPending,
   pauseSession,
   restartSession,
@@ -48,6 +49,7 @@ import {
   skipExercise,
   skipSet,
   startRestManually,
+  toggleSide,
   undoLastSet,
   undoSet,
   unskipExercise,
@@ -63,15 +65,16 @@ import {
   restartRest,
   resumeRest,
 } from '@/services/timerService';
-import { REST_ADJUST_LARGE_MS, REST_ADJUST_SMALL_MS, MUSCLE_LABELS } from '@/constants';
+import { BETWEEN_SIDES_REST_SECONDS, REST_ADJUST_LARGE_MS, REST_ADJUST_SMALL_MS, MUSCLE_LABELS } from '@/constants';
 import { formatHMS, formatRest } from '@/utils/format';
 import { formatTarget } from '@/utils/targets';
 import { playBeep, unlockAudio, vibrate } from '@/utils/feedback';
 import { Badge, Button, IconButton, ProgressBar, Sheet, Stepper } from '@/components/common/ui';
 import { RestTimer, type RestAction } from '@/components/timers/RestTimer';
+import { HoldTimer } from '@/components/timers/HoldTimer';
 import { VideoPlayer } from '@/components/exercises/VideoPlayer';
 import { EditExerciseSheet, FinishSheet, ReorderSheet, SubstituteSheet } from '@/components/workout/SessionSheets';
-import type { SessionExercise, SessionSet, WorkoutSession } from '@/types';
+import type { SessionExercise, SessionSet, SideUnit, WorkoutSession } from '@/types';
 
 export function ActiveWorkoutPage() {
   const session = useOpenSession();
@@ -256,8 +259,8 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
 
   async function openFinish() {
     setMenuOpen(false);
-    if (!allDone) {
-      const pending = summary.plannedSets - summary.completedSets - summary.skippedSets;
+    const pending = summary.plannedSets - summary.completedSets - summary.skippedSets;
+    if (!allDone && pending > 0) {
       const ok = await confirm({
         title: 'Finalizar com séries pendentes?',
         message: `Ainda há ${pending} série(s) pendente(s). Deseja finalizar o treino mesmo assim?`,
@@ -309,10 +312,11 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
   }
 
   const nextPendingSet = ex?.sets.find((s) => s.status === 'pending');
+  const optionalOnly = onlyOptionalPending(session);
   const mainLabel = allDone
     ? 'Finalizar treino'
     : nextPendingSet
-      ? `Concluir série ${nextPendingSet.order + 1}`
+      ? `Concluir série ${nextPendingSet.order + 1}${nextPendingSet.optional ? ' (opcional)' : ''}`
       : 'Próximo exercício';
 
   return (
@@ -409,6 +413,19 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
           )}
         </section>
 
+        {optionalOnly && (
+          <div className="mb-3 flex items-start gap-3 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm" role="status">
+            <Check className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
+            <div className="flex-1">
+              <div className="font-semibold">Séries obrigatórias concluídas</div>
+              <div className="text-muted">Restam apenas séries opcionais. Você pode fazê-las ou finalizar o treino — não é falha.</div>
+            </div>
+            <Button size="sm" variant="primary" onClick={() => void openFinish()}>
+              Finalizar
+            </Button>
+          </div>
+        )}
+
         {/* Navegação entre exercícios */}
         <nav aria-label="Exercícios do treino" className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
           {session.exerciseSnapshots.map((e, i) => (
@@ -442,6 +459,18 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
             onSkipSet={(s) => void run((x, n) => skipSet(x, idx, s.id, n))}
             onActual={(s, v) => void run((x, n) => setActualResult(x, idx, s.id, v, n))}
             onAddSet={() => void run((s, n) => addSet(s, idx, n))}
+            onSide={(s, side) => {
+              if (paused) return;
+              unlockAudio();
+              void run((x, n) => toggleSide(x, idx, s.id, side, n, settings));
+            }}
+            onRestBetweenSides={() => void startRestManually(session.id, idx, settings.defaultRestSeconds, Date.now(), BETWEEN_SIDES_REST_SECONDS).catch(() => {})}
+            onHoldComplete={(s, seconds) => {
+              if (paused) return;
+              void run((x, n) => completeSet(x, idx, s.id, n, settings, { actualDurationSeconds: seconds }));
+            }}
+            sound={settings.soundEnabled}
+            vibration={settings.vibrationEnabled}
           />
         )}
 
@@ -559,6 +588,11 @@ function ExerciseCard({
   onSkipSet,
   onActual,
   onAddSet,
+  onSide,
+  onRestBetweenSides,
+  onHoldComplete,
+  sound,
+  vibration,
 }: {
   ex: SessionExercise;
   exIdx: number;
@@ -572,9 +606,18 @@ function ExerciseCard({
   onSkipSet: (s: SessionSet) => void;
   onActual: (s: SessionSet, v: number | null) => void;
   onAddSet: () => void;
+  onSide: (s: SessionSet, side: 'left' | 'right') => void;
+  onRestBetweenSides: () => void;
+  onHoldComplete: (s: SessionSet, seconds: number) => void;
+  sound: boolean;
+  vibration: boolean;
 }) {
   const st = EX_STATUS_LABEL[ex.status];
   const isDuration = ex.measurementType === 'duration';
+  const sideUnit = ex.unilateral ? (ex.sideUnit ?? 'lado') : null;
+  const pendingSet = ex.sets.find((s) => s.status === 'pending');
+  const hasOptional = ex.sets.some((s) => s.optional);
+  const halfDone = ex.unilateral ? ex.sets.find((s) => s.status === 'pending' && s.sides && s.sides.left !== s.sides.right) : undefined;
   return (
     <article className="animate-fade-in rounded-3xl border border-line bg-card p-4" aria-labelledby={`ex-${ex.id}`}>
       <div className="flex items-start gap-2">
@@ -592,6 +635,7 @@ function ExerciseCard({
             </Badge>
             <Badge>Descanso {formatRest(ex.restSeconds)}</Badge>
             {ex.targetRIR !== null && <Badge tone="accent">RIR ~{ex.targetRIR}</Badge>}
+            {sideUnit && <Badge tone="accent">Unilateral · por {sideUnit}</Badge>}
           </div>
         </div>
         <IconButton label={`Opções de ${ex.exerciseNameSnapshot}`} icon={MoreHorizontal} onClick={onMenu} variant="secondary" />
@@ -619,6 +663,29 @@ function ExerciseCard({
         </Button>
       </div>
 
+      {hasOptional && (
+        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
+          <strong className="text-fg">Semana 1:</strong> a 2ª série é opcional, conforme sua adaptação e recuperação. Fazer apenas 1 série
+          não é falha.
+        </p>
+      )}
+      {sideUnit && (
+        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
+          Cada série inclui os dois lados ({sideLabel(sideUnit, 'left')} e {sideLabel(sideUnit, 'right').toLowerCase()}). Marque cada lado
+          ou conclua a série inteira; o descanso completo começa após os dois lados e o volume conta uma vez.
+        </p>
+      )}
+      {isDuration && pendingSet && (
+        <HoldTimer
+          key={pendingSet.id}
+          targetSeconds={pendingSet.targetDurationSeconds ?? pendingSet.targetDurationMinSeconds}
+          setLabel={`Série ${pendingSet.order + 1}`}
+          disabled={paused}
+          sound={sound}
+          vibration={vibration}
+          onComplete={(sec) => onHoldComplete(pendingSet, sec)}
+        />
+      )}
       <ol className="mt-4 flex flex-col gap-2" aria-label="Séries">
         {ex.sets.map((s) => (
           <li
@@ -628,11 +695,37 @@ function ExerciseCard({
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="font-semibold">Série {s.order + 1}</div>
+              <div className="font-semibold">
+                Série {s.order + 1}
+                {s.optional && <span className="ml-1.5 text-xs font-medium text-muted">(opcional)</span>}
+              </div>
               <div className="text-sm text-muted">
                 {s.status === 'skipped' ? 'Pulada · ' : ''}
-                {formatTarget(s, ex.measurementType)}
+                {formatTarget(s, ex.measurementType, sideUnit)}
               </div>
+              {sideUnit && s.status !== 'skipped' && (
+                <div className="mt-1.5 flex gap-1.5">
+                  {(['left', 'right'] as const).map((side) => {
+                    const on = s.status === 'done' || !!s.sides?.[side];
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        disabled={paused}
+                        aria-pressed={on}
+                        aria-label={`${sideLabel(sideUnit, side)} da série ${s.order + 1}${on ? ' feito' : ''}`}
+                        onClick={() => onSide(s, side)}
+                        className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold disabled:opacity-40 ${
+                          on ? 'border-success/50 bg-success/15 text-success' : 'border-line bg-card'
+                        }`}
+                      >
+                        {on ? '✓ ' : ''}
+                        {sideLabel(sideUnit, side)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             {s.status === 'done' && (
               <input
@@ -678,6 +771,11 @@ function ExerciseCard({
           </li>
         ))}
       </ol>
+      {halfDone && (
+        <Button size="sm" icon={Timer} className="mt-2" onClick={onRestBetweenSides} disabled={paused}>
+          Descansar entre lados ({BETWEEN_SIDES_REST_SECONDS} s)
+        </Button>
+      )}
       <Button size="sm" variant="ghost" icon={Plus} className="mt-2" onClick={onAddSet} disabled={paused}>
         Adicionar série
       </Button>
@@ -689,6 +787,12 @@ function ExerciseCard({
       )}
     </article>
   );
+}
+
+function sideLabel(unit: SideUnit, side: 'left' | 'right'): string {
+  const fem = unit === 'perna';
+  const name = unit === 'braço' ? 'Braço' : unit === 'perna' ? 'Perna' : 'Lado';
+  return `${name} ${side === 'left' ? (fem ? 'esquerda' : 'esquerdo') : fem ? 'direita' : 'direito'}`;
 }
 
 function CorrectDurationSheet({ open, session, onClose }: { open: boolean; session: WorkoutSession; onClose: () => void }) {

@@ -18,6 +18,7 @@ const ExerciseDetailPage = lazy(() => import('@/pages/Exercises/ExerciseDetailPa
 const ExerciseEditPage = lazy(() => import('@/pages/Exercises/ExerciseEditPage'));
 const HistoryPage = lazy(() => import('@/pages/History/HistoryPage'));
 const SessionDetailPage = lazy(() => import('@/pages/History/SessionDetailPage'));
+const RetroactiveWorkoutPage = lazy(() => import('@/pages/History/RetroactiveWorkoutPage'));
 const SettingsPage = lazy(() => import('@/pages/Settings/SettingsPage'));
 const BackupPage = lazy(() => import('@/pages/Settings/BackupPage'));
 const VideosPage = lazy(() => import('@/pages/Settings/VideosPage'));
@@ -88,6 +89,7 @@ function Shell() {
         <Route path="exercicios/:id" element={<ExerciseDetailPage />} />
         <Route path="exercicios/:id/editar" element={<ExerciseEditPage />} />
         <Route path="historico" element={<HistoryPage />} />
+        <Route path="historico/registrar" element={<RetroactiveWorkoutPage />} />
         <Route path="historico/:id" element={<SessionDetailPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="ajustes/backup" element={<BackupPage />} />

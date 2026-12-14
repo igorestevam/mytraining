@@ -1,4 +1,9 @@
-import type { MeasurementType } from '@/types';
+import type { MeasurementType, SideUnit } from '@/types';
+
+/** " por braço", " por perna", " por lado" (exercícios unilaterais). */
+export function perSideSuffix(unit: SideUnit | null | undefined): string {
+  return unit ? ` por ${unit}` : '';
+}
 
 interface TargetLike {
   measurementType?: MeasurementType;
@@ -8,8 +13,16 @@ interface TargetLike {
   targetDurationSeconds: number | null;
 }
 
-/** "8–12 repetições" ou "20–30 s". */
-export function formatTarget(t: TargetLike, measurementType: MeasurementType = t.measurementType ?? 'reps'): string {
+/** "8–12 repetições" ou "20–30 s" (com "por braço/perna" em unilaterais). */
+export function formatTarget(
+  t: TargetLike,
+  measurementType: MeasurementType = t.measurementType ?? 'reps',
+  sideUnit: SideUnit | null = null,
+): string {
+  return formatTargetBase(t, measurementType) + perSideSuffix(sideUnit);
+}
+
+function formatTargetBase(t: TargetLike, measurementType: MeasurementType): string {
   if (measurementType === 'duration') {
     const min = t.targetDurationMinSeconds;
     const max = t.targetDurationSeconds;

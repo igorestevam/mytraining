@@ -13,8 +13,12 @@ import {
   substituteExercise,
   undoLastSet,
   updateExerciseParams,
+  toggleSide,
+  undoSet,
+  onlyOptionalPending,
 } from '@/services/workoutService/sessionLogic';
-import type { Exercise, WorkoutTemplate } from '@/types';
+import type { Exercise, TrainingPhase, WorkoutTemplate } from '@/types';
+import { SEED_PHASES } from '@/db/seed/program';
 import { SEED_EXERCISES } from '@/db/seed/exercises';
 import { SEED_TEMPLATES } from '@/db/seed/program';
 
@@ -34,7 +38,7 @@ describe('sessão de treino', () => {
     const s = newSession();
     expect(s.status).toBe('active');
     expect(s.exerciseSnapshots).toHaveLength(8);
-    expect(s.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Leg press 45°');
+    expect(s.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Leg press horizontal');
     expect(s.exerciseSnapshots[0]!.sets).toHaveLength(3);
     expect(computeSummary(s).completionPercent).toBe(0);
     // Prancha é por duração
@@ -50,7 +54,7 @@ describe('sessão de treino', () => {
     expect(s.exerciseSnapshots[0]!.sets[0]!.status).toBe('done');
     expect(s.exerciseSnapshots[0]!.status).toBe('in_progress');
     expect(s.restTimer?.status).toBe('running');
-    expect(s.restTimer?.durationMs).toBe(150_000);
+    expect(s.restTimer?.durationMs).toBe(120_000);
     expect(computeSummary(s).completedSets).toBe(1);
     s = undoLastSet(s, T0 + 2000);
     expect(s.exerciseSnapshots[0]!.sets[0]!.status).toBe('pending');
@@ -98,13 +102,13 @@ describe('sessão de treino', () => {
   it('adiciona/remove séries e recalcula o progresso', () => {
     let s = newSession('p1-a');
     s = completeNextSet(s, T0, settings);
-    expect(computeSummary(s).completionPercent).toBe(Math.round((1 / 7) * 100));
+    expect(computeSummary(s).completionPercent).toBe(Math.round((1 / 14) * 100));
     s = addSet(s, 0, T0);
-    expect(s.exerciseSnapshots[0]!.sets).toHaveLength(2);
-    expect(computeSummary(s).plannedSets).toBe(8);
-    const pendingId = s.exerciseSnapshots[0]!.sets[1]!.id;
+    expect(s.exerciseSnapshots[0]!.sets).toHaveLength(3);
+    expect(computeSummary(s).plannedSets).toBe(15);
+    const pendingId = s.exerciseSnapshots[0]!.sets[2]!.id;
     s = removeSet(s, 0, pendingId, T0);
-    expect(computeSummary(s).plannedSets).toBe(7);
+    expect(computeSummary(s).plannedSets).toBe(14);
   });
 
   it('reduzir séries remove primeiro as pendentes e avisa sobre concluídas', () => {
@@ -127,15 +131,15 @@ describe('sessão de treino', () => {
 
   it('substitui exercício preservando séries já concluídas no original', () => {
     let s = newSession();
-    const hack = exMap.get('agachamento-hack')!;
-    const clean = substituteExercise(s, 0, hack, T0);
-    expect(clean.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Agachamento hack');
+    const goblet = exMap.get('agachamento-goblet')!;
+    const clean = substituteExercise(s, 0, goblet, T0);
+    expect(clean.exerciseSnapshots[0]!.exerciseNameSnapshot).toBe('Agachamento goblet com halter');
     s = completeNextSet(s, T0, settings);
-    s = substituteExercise(s, 0, hack, T0);
+    s = substituteExercise(s, 0, goblet, T0);
     expect(s.exerciseSnapshots).toHaveLength(9);
-    expect(s.exerciseSnapshots[0]!.exerciseId).toBe('leg-press-45');
+    expect(s.exerciseSnapshots[0]!.exerciseId).toBe('leg-press-horizontal');
     expect(s.exerciseSnapshots[0]!.sets).toHaveLength(1);
-    expect(s.exerciseSnapshots[1]!.exerciseId).toBe('agachamento-hack');
+    expect(s.exerciseSnapshots[1]!.exerciseId).toBe('agachamento-goblet');
     expect(s.exerciseSnapshots[1]!.sets).toHaveLength(2);
     expect(computeSummary(s).plannedSets).toBe(computeSummary(newSession()).plannedSets);
   });
@@ -153,5 +157,80 @@ describe('sessão de treino', () => {
     let s = newSession();
     s = completeNextSet(s, T0, { automaticRestTimer: false, defaultRestSeconds: 120 });
     expect(s.restTimer).toBeNull();
+  });
+});
+
+describe('fichas V1.1: séries opcionais e exercícios unilaterais', () => {
+  const phase1 = { ...structuredClone(SEED_PHASES[0]!), isDefault: true, createdAt: 0, updatedAt: 0 } as TrainingPhase;
+  const week = (w: number, id = 'p1-b') =>
+    buildSession({ template: tpl(id), exercises: exMap, phase: phase1, now: T0, id: 'session_w', phaseWeek: w });
+
+  it('semana 1: a 2ª série é opcional e fazer só 1 série vale 100%', () => {
+    let s = week(1, 'p1-a');
+    expect(s.phaseWeek).toBe(1);
+    expect(s.exerciseSnapshots.every((e) => e.sets[0]!.optional === false && e.sets[1]!.optional === true)).toBe(true);
+    expect(computeSummary(s).plannedSets).toBe(7);
+    s.exerciseSnapshots.forEach((e, i) => {
+      s = completeSet(s, i, e.sets[0]!.id, T0 + i, settings);
+    });
+    expect(onlyOptionalPending(s)).toBe(true);
+    const sum = computeSummary(s);
+    expect(sum.completionPercent).toBe(100);
+    expect(sum.completedSets).toBe(7);
+    expect(s.exerciseSnapshots.every((e) => e.status === 'completed')).toBe(true);
+    // Fazer a série opcional soma ao volume sem ultrapassar 100%.
+    s = completeSet(s, 0, s.exerciseSnapshots[0]!.sets[1]!.id, T0 + 99, settings);
+    expect(computeSummary(s).completedSets).toBe(8);
+    expect(computeSummary(s).completionPercent).toBe(100);
+  });
+
+  it('a partir da semana 2 todas as séries são obrigatórias', () => {
+    const s = week(2, 'p1-a');
+    expect(s.exerciseSnapshots.some((e) => e.sets.some((x) => x.optional))).toBe(false);
+    expect(computeSummary(s).plannedSets).toBe(14);
+  });
+
+  it('unilateral: lados separados, descanso completo só após os dois e volume contado uma vez', () => {
+    let s = week(2);
+    const idx = s.exerciseSnapshots.findIndex((e) => e.exerciseId === 'remada-unilateral-halter');
+    const ex = s.exerciseSnapshots[idx]!;
+    expect(ex.unilateral).toBe(true);
+    expect(ex.sideUnit).toBe('braço');
+    const setId = ex.sets[0]!.id;
+    s = toggleSide(s, idx, setId, 'left', T0, settings);
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.status).toBe('pending');
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.sides).toEqual({ left: true, right: false });
+    expect(s.restTimer).toBeNull();
+    expect(computeSummary(s).completedSets).toBe(0);
+    s = toggleSide(s, idx, setId, 'right', T0 + 30_000, settings);
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.status).toBe('done');
+    expect(s.restTimer?.durationMs).toBe(120_000);
+    expect(computeSummary(s).completedSets).toBe(1);
+    // Desmarcar um lado reabre a série.
+    s = toggleSide(s, idx, setId, 'right', T0 + 40_000, settings);
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.status).toBe('pending');
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.sides).toEqual({ left: true, right: false });
+    expect(computeSummary(s).completedSets).toBe(0);
+  });
+
+  it('unilateral: concluir a série inteira marca os dois lados; desfazer limpa', () => {
+    let s = week(2);
+    const idx = s.exerciseSnapshots.findIndex((e) => e.exerciseId === 'flexao-joelho-caneleira');
+    const setId = s.exerciseSnapshots[idx]!.sets[0]!.id;
+    s = completeSet(s, idx, setId, T0, settings);
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.sides).toEqual({ left: true, right: true });
+    expect(s.exerciseSnapshots[idx]!.sideUnit).toBe('perna');
+    s = undoSet(s, idx, setId, T0 + 1);
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.sides).toEqual({ left: false, right: false });
+  });
+
+  it('isométrico: série concluída pelo cronômetro guarda os segundos', () => {
+    let s = week(2, 'p1-a');
+    const idx = s.exerciseSnapshots.findIndex((e) => e.exerciseId === 'prancha');
+    const ex = s.exerciseSnapshots[idx]!;
+    expect(ex.measurementType).toBe('duration');
+    expect(ex.sets[0]!.targetDurationSeconds).toBe(20);
+    s = completeSet(s, idx, ex.sets[0]!.id, T0, settings, { actualDurationSeconds: 22 });
+    expect(s.exerciseSnapshots[idx]!.sets[0]!.actualDurationSeconds).toBe(22);
   });
 });

@@ -22,7 +22,7 @@ test('funciona offline após a preparação (modo avião)', async ({ page, conte
     await expect(page.locator('main, #root').first()).not.toBeEmpty();
   }
   await page.goto('/exercicios');
-  await expect(page.getByText('Leg press 45°').first()).toBeVisible();
+  await expect(page.getByText('Leg press horizontal').first()).toBeVisible();
   await page.goto('/guia');
   await expect(page.getByRole('heading', { name: 'Guia de Treinamento' })).toBeVisible();
 

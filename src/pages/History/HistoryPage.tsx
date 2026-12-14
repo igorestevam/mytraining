@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { ChevronRight, History as HistoryIcon } from 'lucide-react';
+import { CalendarCheck, ChevronRight, History as HistoryIcon } from 'lucide-react';
 import { useCompletedSessions, usePhases, usePlanContext, useSettings, useToday } from '@/hooks/useData';
 import { Badge, Card, EmptyState, PageHeader, Segmented, SectionTitle, inputClass } from '@/components/common/ui';
 import { ConsistencyCalendar, MuscleBars, StatTile, WeeklyFrequencyChart } from '@/components/charts/Charts';
@@ -24,7 +24,14 @@ export default function HistoryPage() {
   const [tab, setTab] = useState<Tab>('treinos');
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Histórico" />
+      <PageHeader
+        title="Histórico"
+        actions={
+          <Link to="/historico/registrar" className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-medium text-accent-text">
+            <CalendarCheck className="size-4" aria-hidden /> Registrar
+          </Link>
+        }
+      />
       <Segmented
         label="Seção do histórico"
         value={tab}
@@ -129,7 +136,8 @@ function SessionsList() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{s.workoutNameSnapshot}</div>
                     <div className="text-sm text-muted">
-                      {formatShortDate(s.workoutDate)} · {formatDuration(s.durationMs)} · {s.summary?.completedSets ?? 0}/{s.summary?.plannedSets ?? 0} séries
+                      {formatShortDate(s.workoutDate)} · {s.durationMs === null ? 'duração não informada' : formatDuration(s.durationMs)}
+                      {s.retroactive ? ' · registrado depois' : ''} · {s.summary?.completedSets ?? 0}/{s.summary?.plannedSets ?? 0} séries
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <Badge tone={(s.summary?.completionPercent ?? 0) >= 100 ? 'success' : 'warning'}>{s.summary?.completionPercent ?? 0}%</Badge>
@@ -176,7 +184,11 @@ function StatsView() {
         <StatTile label="Treinos neste mês" value={String(o.monthCount)} />
         <StatTile label="Total de treinos" value={String(o.total)} />
         <StatTile label="Tempo total treinado" value={formatDuration(o.totalDurationMs)} />
-        <StatTile label="Duração média" value={formatDuration(o.averageDurationMs)} />
+        <StatTile
+          label="Duração média"
+          value={o.total > o.sessionsWithoutDuration ? formatDuration(o.averageDurationMs) : '—'}
+          hint={o.sessionsWithoutDuration ? `${o.sessionsWithoutDuration} treino(s) sem duração informada não entram na média` : undefined}
+        />
         <StatTile label="Séries realizadas" value={String(o.totalSets)} />
         <StatTile label="Conclusão média" value={`${o.averageCompletion}%`} />
         <StatTile label="Frequência semanal" value={o.averagePerWeek.toLocaleString('pt-BR')} hint="treinos por semana (média)" />

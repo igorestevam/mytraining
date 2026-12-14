@@ -25,11 +25,18 @@ export type Equipment =
   | 'peso_corporal'
   | 'elastico'
   | 'banco'
+  | 'caneleira'
+  | 'bola_suica'
+  | 'colchonete'
   | 'outros';
 
 export type ExerciseCategory = 'composto' | 'isolado' | 'core';
 
 export type MeasurementType = 'reps' | 'duration';
+
+/** Execução por lado: uma série = os dois lados (ex.: 10 repetições por braço). */
+export type Laterality = 'bilateral' | 'unilateral';
+export type SideUnit = 'braço' | 'perna' | 'lado';
 
 /** 0 = segunda-feira … 6 = domingo (semana começa na segunda). */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -52,6 +59,11 @@ export interface Exercise {
   alternatives: string[];
   mediaId: string | null;
   archived: boolean;
+  /** Ausente em registros antigos = bilateral. */
+  laterality?: Laterality;
+  sideUnit?: SideUnit | null;
+  /** Exercício padrão incompatível com os equipamentos disponíveis (fica arquivado, com histórico e vídeo preservados). */
+  unavailable?: boolean;
   /** true quando o exercício veio do cadastro padrão do aplicativo. */
   isDefault: boolean;
   createdAt: number;
@@ -117,9 +129,19 @@ export interface TrainingPhase {
   effortGuidelines: string;
   progressionGuidelines: string;
   workoutTemplateIds: string[];
+  /** Até esta semana da fase, as séries além da primeira de cada exercício são opcionais. */
+  optionalExtraSetsUntilWeek?: number | null;
+  /** Sugestão (nunca automática) de evolução das faixas de repetições a partir de uma semana. */
+  repRangeProgression?: RepRangeProgression | null;
   isDefault: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface RepRangeProgression {
+  fromWeek: number;
+  composto: [number, number];
+  isolado: [number, number];
 }
 
 export type AlternatingWeekRule = 'every' | 'alternate';
@@ -160,6 +182,15 @@ export interface SessionSet {
   actualDurationSeconds: number | null;
   status: SetStatus;
   completedAt: number | null;
+  /** Exercícios unilaterais: lados já realizados nesta série. */
+  sides?: SetSides | null;
+  /** Série opcional (ex.: 2ª série na semana 1 da Fase 1): se não for feita, não conta como falha. */
+  optional?: boolean;
+}
+
+export interface SetSides {
+  left: boolean;
+  right: boolean;
 }
 
 export type SessionExerciseStatus = 'pending' | 'in_progress' | 'completed' | 'partial' | 'skipped';
@@ -172,6 +203,9 @@ export interface SessionExercise {
   exerciseNameSnapshot: string;
   muscleSnapshot: MuscleGroup;
   categorySnapshot: ExerciseCategory;
+  /** Snapshot da lateralidade (ausente em sessões antigas = bilateral). */
+  unilateral?: boolean;
+  sideUnit?: SideUnit | null;
   order: number;
   plannedSets: number;
   measurementType: MeasurementType;
@@ -214,6 +248,13 @@ export interface WorkoutSession {
   workoutDate: LocalDate;
   /** true quando iniciado manualmente fora da programação (descanso ou repetição). */
   manual: boolean;
+  /**
+   * Registrado depois de realizado (sem cronômetro). Horário de início desconhecido;
+   * durationMs = null quando a duração não foi informada.
+   */
+  retroactive?: boolean;
+  /** Semana da fase na data do treino (ausente em sessões antigas). */
+  phaseWeek?: number | null;
   exerciseSnapshots: SessionExercise[];
   warmupNotesSnapshot: string;
   warmupStatus: WarmupStatus;

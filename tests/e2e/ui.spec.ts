@@ -38,7 +38,7 @@ for (const [label, size, zoom] of [
     await page.setViewportSize(size);
     await setupFresh(page);
     await page.addStyleTag({ content: `html{font-size:${zoom}}` });
-    for (const path of ['/', '/semana', '/exercicios', '/historico', '/ajustes', '/treino']) {
+    for (const path of ['/', '/semana', '/exercicios', '/historico', '/historico/registrar', '/fases', '/ajustes', '/treino']) {
       if (path === '/treino') {
         await page.goto('/');
         await page.getByRole('button', { name: 'Iniciar treino' }).click();

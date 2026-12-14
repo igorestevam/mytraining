@@ -1,4 +1,4 @@
-import type { Equipment, ExerciseCategory, MuscleGroup, PerceivedDifficulty, UserSettings } from '@/types';
+import type { Equipment, ExerciseCategory, MuscleGroup, PerceivedDifficulty, SideUnit, UserSettings } from '@/types';
 
 export const APP_NAME = 'MyTraining';
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
@@ -23,15 +23,30 @@ export const MUSCLE_GROUPS = Object.keys(MUSCLE_LABELS) as MuscleGroup[];
 export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   halteres: 'Halteres',
   barra: 'Barra',
-  maquina: 'Máquina',
+  maquina: 'Máquina / estação',
   polia: 'Polia',
   peso_corporal: 'Peso corporal',
   elastico: 'Elástico',
   banco: 'Banco',
+  caneleira: 'Caneleira',
+  bola_suica: 'Bola suíça',
+  colchonete: 'Colchonete',
   outros: 'Outros',
 };
 
 export const EQUIPMENT_LIST = Object.keys(EQUIPMENT_LABELS) as Equipment[];
+
+export const SIDE_UNIT_LABELS: Record<SideUnit, string> = { braço: 'braço', perna: 'perna', lado: 'lado' };
+export const SIDE_UNITS = Object.keys(SIDE_UNIT_LABELS) as SideUnit[];
+
+/**
+ * Início do programa (data local): primeiro treino realizado, Full Body A da Fase 1,
+ * na segunda-feira 14/12/2026.
+ */
+export const PROGRAM_START_DATE = '2026-12-14';
+
+/** Descanso curto opcional entre os lados de um exercício unilateral (ajustável no cronômetro). */
+export const BETWEEN_SIDES_REST_SECONDS = 30;
 
 export const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   composto: 'Composto',

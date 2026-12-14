@@ -2,7 +2,8 @@ import { Link, useNavigate } from 'react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { usePhases, useSettings, useToday } from '@/hooks/useData';
 import { Badge, IconButton, PageHeader } from '@/components/common/ui';
-import { phaseWeekNumber } from '@/utils/date';
+import { formatShortDate, phaseWeekNumber } from '@/utils/date';
+import { estimatePhaseTimeline } from '@/utils/phaseTimeline';
 import { createPhase } from '@/services/programService';
 
 export default function PhasesPage() {
@@ -27,6 +28,7 @@ export default function PhasesPage() {
       <p className="mb-4 text-sm text-muted">
         As fases são modelos editáveis. A troca de fase nunca acontece automaticamente — você decide quando avançar, permanecer ou voltar.
       </p>
+      {phases && settings && <PhaseTimeline phases={phases} activePhaseId={settings.activePhaseId} startedAt={settings.phaseStartedAt} today={today} />}
       <ul className="flex flex-col gap-2">
         {phases?.map((p) => {
           const active = p.id === settings?.activePhaseId;
@@ -51,5 +53,46 @@ export default function PhasesPage() {
         })}
       </ul>
     </div>
+  );
+}
+
+function PhaseTimeline({
+  phases,
+  activePhaseId,
+  startedAt,
+  today,
+}: {
+  phases: NonNullable<ReturnType<typeof usePhases>>;
+  activePhaseId: string | null;
+  startedAt: string | null;
+  today: string;
+}) {
+  const timeline = estimatePhaseTimeline(phases, activePhaseId, startedAt, today);
+  if (!timeline.some((t) => t.start)) return null;
+  const last = timeline[timeline.length - 1];
+  return (
+    <section aria-labelledby="timeline-title" className="mb-4 rounded-3xl border border-line bg-card p-4">
+      <h2 id="timeline-title" className="font-semibold">
+        Cronograma estimado
+      </h2>
+      <ol className="mt-3 flex flex-col gap-2" data-testid="phase-timeline">
+        {timeline.map((t) => (
+          <li key={t.phaseId} className="flex items-start justify-between gap-3 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium">{t.name}</span>
+              {t.status === 'active' && <Badge tone="accent" className="ml-2">Atual</Badge>}
+              {t.extended && <span className="block text-xs text-warning">Prolongada além do período sugerido — tudo bem.</span>}
+            </span>
+            <span className="tabular shrink-0 text-right text-muted">
+              {t.status === 'done' ? 'Concluída' : t.start && t.end ? `${formatShortDate(t.start)} – ${formatShortDate(t.end)}` : '—'}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-xs text-muted">
+        Datas de referência para planejamento. Não há avanço automático: se você permanecer mais tempo em uma fase, as datas
+        seguintes são recalculadas a partir da mudança efetiva.{last ? ` ${last.name} pode ser mantida após a semana 12.` : ''}
+      </p>
+    </section>
   );
 }

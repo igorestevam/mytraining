@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import {
   BedDouble,
+  CalendarCheck,
   CalendarClock,
   CheckCircle2,
   ChevronRight,
@@ -34,7 +35,8 @@ import { Badge, Button, Card, ProgressBar, SectionTitle } from '@/components/com
 import { TemplateExerciseList, templateMuscles } from '@/components/workout/TemplateExerciseList';
 import { useDialog } from '@/contexts/DialogContext';
 import { useToast } from '@/contexts/ToastContext';
-import { raiseSetsToSuggested } from '@/services/programService';
+import { applyRepRangeProgression, repRangeChanges } from '@/services/programService';
+import { ProgramUpdateCard } from '@/components/common/ProgramUpdateCard';
 import type { WorkoutTemplate } from '@/types';
 
 export function TodayPage() {
@@ -74,9 +76,19 @@ export function TodayPage() {
   const weekdayLabel = WEEKDAY_LABELS[weekdayOf(today)];
 
   const phaseTemplates = templates.filter((t) => t.phaseId === phase?.id);
-  const canRaiseSets =
-    weekNumber >= 2 &&
-    phaseTemplates.some((t) => t.exercises.some((e) => e.maxSuggestedSets && e.plannedSets < e.maxSuggestedSets));
+  const rangeProg = phase?.repRangeProgression ?? null;
+  const canRaiseRanges =
+    !!rangeProg && weekNumber >= rangeProg.fromWeek && repRangeChanges(phaseTemplates, exercises, rangeProg) > 0;
+  const optionalWeek = !!phase?.optionalExtraSetsUntilWeek && weekNumber <= phase.optionalExtraSetsUntilWeek;
+  // Dias programados desta semana (até hoje) sem treino registrado — permite registrar depois.
+  const unregistered = weekPlan.filter(
+    (d) =>
+      !d.isRestDay &&
+      d.templateId &&
+      d.date < today &&
+      (!settings.phaseStartedAt || d.date >= settings.phaseStartedAt) &&
+      !doneDates.has(d.date),
+  );
   const phaseOverdue =
     !!phase &&
     weekNumber > phase.suggestedDurationWeeks &&
@@ -118,16 +130,15 @@ export function TodayPage() {
     });
   }
 
-  async function raiseSets() {
-    if (!phase) return;
+  async function raiseRanges() {
+    if (!phase || !rangeProg) return;
     const ok = await confirm({
-      title: 'Aumentar para 2 séries?',
-      message:
-        'Faça isso apenas se as sessões anteriores foram bem toleradas e você está se recuperando entre os treinos. As fichas desta fase passarão de 1 para 2 séries por exercício. Você pode ajustar exercício por exercício depois.',
-      confirmLabel: 'Aumentar séries',
+      title: 'Aplicar as novas faixas de repetições?',
+      message: `Faça isso apenas se estiver se recuperando bem entre as sessões. As fichas desta fase passarão para ${rangeProg.composto[0]}–${rangeProg.composto[1]} repetições nos exercícios compostos e ${rangeProg.isolado[0]}–${rangeProg.isolado[1]} nos isolados. Exercícios por tempo e de core não mudam. Você pode ajustar exercício por exercício depois.`,
+      confirmLabel: 'Aplicar faixas',
     });
     if (!ok) return;
-    const n = await raiseSetsToSuggested(phase.id);
+    const n = await applyRepRangeProgression(phase.id);
     toast(`${n} exercício(s) atualizados nas fichas da fase.`);
   }
 
@@ -152,6 +163,8 @@ export function TodayPage() {
           </Link>
         )}
       </header>
+
+      <ProgramUpdateCard />
 
       {open && (
         <Card className="mt-5 border-accent/50">
@@ -179,7 +192,7 @@ export function TodayPage() {
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-            <Stat label="Duração" value={formatDuration(plannedDone.durationMs)} />
+            <Stat label="Duração" value={plannedDone.durationMs === null ? '—' : formatDuration(plannedDone.durationMs)} />
             <Stat label="Exercícios" value={`${plannedDone.summary?.exercisesCompleted ?? 0}/${plannedDone.summary?.exercisesTotal ?? 0}`} />
             <Stat label="Séries" value={`${plannedDone.summary?.completedSets ?? 0}/${plannedDone.summary?.plannedSets ?? 0}`} />
           </dl>
@@ -194,6 +207,15 @@ export function TodayPage() {
             )}
           </div>
           <p className="mt-3 text-sm text-muted">Agora é hora de recuperar: alimentação, hidratação e sono contam muito.</p>
+          {nextWorkouts[0] && (
+            <p className="mt-3 flex items-center gap-2 rounded-2xl bg-surface p-3 text-sm" data-testid="next-workout">
+              <CalendarClock className="size-5 shrink-0 text-muted" aria-hidden />
+              <span>
+                Próximo treino: <strong>{nextWorkouts[0].template.name}</strong> — {WEEKDAY_LABELS[weekdayOf(nextWorkouts[0].date)].toLowerCase()},{' '}
+                {formatDayMonth(nextWorkouts[0].date)}
+              </span>
+            </p>
+          )}
         </Card>
       )}
 
@@ -229,8 +251,22 @@ export function TodayPage() {
               {template.exercises.length === 0 && (
                 <p className="mt-2 text-center text-sm text-warning">Esta ficha não tem exercícios. Edite-a para começar.</p>
               )}
+              {!open && (
+                <Link
+                  to={`/historico/registrar?data=${today}&ficha=${template.id}`}
+                  className="mt-3 flex min-h-11 items-center justify-center gap-2 text-sm font-medium text-accent-text"
+                >
+                  <CalendarCheck className="size-4" aria-hidden /> Já treinei hoje sem o cronômetro — registrar
+                </Link>
+              )}
             </div>
           </Card>
+          {optionalWeek && (
+            <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
+              <strong className="text-fg">Semana {weekNumber}:</strong> a 2ª série de cada exercício é opcional, conforme sua
+              adaptação e recuperação. Fazer apenas 1 série não é falha.
+            </p>
+          )}
           {phase?.effortGuidelines && (
             <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
               <strong className="text-fg">Esforço:</strong> {phase.effortGuidelines}
@@ -287,6 +323,32 @@ export function TodayPage() {
         </Card>
       )}
 
+      {unregistered.length > 0 && (
+        <Card className="mt-4">
+          <h3 className="font-semibold">Treino não registrado</h3>
+          <p className="mt-1 text-sm text-muted">
+            Se você treinou e não usou o cronômetro, registre o que foi feito. Se não treinou, tudo bem — não é preciso compensar.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {unregistered.map((d) => (
+              <li key={d.date}>
+                <Link
+                  to={`/historico/registrar?data=${d.date}&ficha=${d.templateId}`}
+                  className="flex min-h-11 items-center gap-3 rounded-2xl bg-surface p-3 text-sm"
+                >
+                  <CalendarCheck className="size-5 shrink-0 text-accent-text" aria-hidden />
+                  <span className="flex-1">
+                    Registrar {templates.find((t) => t.id === d.templateId)?.name ?? 'treino'} de{' '}
+                    {WEEKDAY_LABELS[d.weekday].toLowerCase()}, {formatDayMonth(d.date)}
+                  </span>
+                  <ChevronRight className="size-4 text-muted" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {completedToday.length > 0 && !plannedDone && (
         <p className="mt-3 text-center text-sm text-muted">Você também concluiu {completedToday.length} treino(s) extra hoje.</p>
       )}
@@ -337,17 +399,18 @@ export function TodayPage() {
         </ul>
       </Card>
 
-      {canRaiseSets && (
+      {canRaiseRanges && rangeProg && (
         <Card className="mt-4">
           <div className="flex gap-3">
             <TrendingUp className="size-6 shrink-0 text-accent-text" aria-hidden />
             <div>
-              <h3 className="font-semibold">Pronto para mais volume?</h3>
+              <h3 className="font-semibold">Semanas {rangeProg.fromWeek} e {rangeProg.fromWeek + 1}: evoluir as repetições?</h3>
               <p className="mt-1 text-sm text-muted">
-                A partir da semana 2 da readaptação você pode passar para 2 séries por exercício, se estiver se recuperando bem.
+                Se estiver se recuperando bem, você pode evoluir gradualmente para {rangeProg.composto[0]}–{rangeProg.composto[1]}{' '}
+                repetições nos compostos e {rangeProg.isolado[0]}–{rangeProg.isolado[1]} nos isolados. É opcional.
               </p>
-              <Button className="mt-3" size="sm" onClick={() => void raiseSets()}>
-                Aumentar para 2 séries
+              <Button className="mt-3" size="sm" onClick={() => void raiseRanges()}>
+                Aplicar faixas {rangeProg.composto[0]}–{rangeProg.composto[1]} / {rangeProg.isolado[0]}–{rangeProg.isolado[1]}
               </Button>
             </div>
           </div>

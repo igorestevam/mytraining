@@ -13,6 +13,8 @@ import { saveExerciseVideo, getVideoBlob, deleteExerciseVideo } from '@/services
 import { StorageFullError } from '@/services/storageService';
 import { finishSession, startSession, cancelSession } from '@/services/workoutService';
 import { freshDb } from './helpers';
+import { activatePhase } from '@/services/programService';
+import { registerRetroactiveWorkout } from '@/services/retroactiveService';
 
 beforeEach(freshDb);
 afterEach(() => {
@@ -35,20 +37,20 @@ async function seedHistory() {
 
 describe('vídeos', () => {
   it('armazena como Blob, substitui e exclui', async () => {
-    const first = await saveExerciseVideo('leg-press-45', new Blob([videoBytes(1000)], { type: 'video/mp4' }), {
+    const first = await saveExerciseVideo('leg-press-horizontal', new Blob([videoBytes(1000)], { type: 'video/mp4' }), {
       filename: 'a.mp4', mimeType: 'video/mp4', durationSeconds: 5,
     });
-    const second = await saveExerciseVideo('leg-press-45', new Blob([videoBytes(2000)], { type: 'video/mp4' }), {
+    const second = await saveExerciseVideo('leg-press-horizontal', new Blob([videoBytes(2000)], { type: 'video/mp4' }), {
       filename: 'b.mp4', mimeType: 'video/mp4', durationSeconds: 6,
     });
-    expect((await db.exercises.get('leg-press-45'))?.mediaId).toBe(second.id);
+    expect((await db.exercises.get('leg-press-horizontal'))?.mediaId).toBe(second.id);
     expect(await db.media.get(first.id)).toBeUndefined();
     expect(await db.mediaBlobs.get(first.id)).toBeUndefined();
     const blob = await getVideoBlob(second.id);
     expect(blob?.size).toBe(2000);
-    await deleteExerciseVideo('leg-press-45');
+    await deleteExerciseVideo('leg-press-horizontal');
     expect(await db.media.count()).toBe(0);
-    expect((await db.exercises.get('leg-press-45'))?.mediaId).toBeNull();
+    expect((await db.exercises.get('leg-press-horizontal'))?.mediaId).toBeNull();
   });
 
   it('falta de espaço preserva o vídeo anterior', async () => {
@@ -118,6 +120,33 @@ describe('backup', () => {
     await restoreBackup(parsed);
     expect((await getVideoBlob(media.id))?.size).toBe(50);
     expect((await db.exercises.get('prancha'))?.mediaId).toBe(media.id);
+  });
+
+  it('preserva os campos da V1.1 (lados, séries opcionais, registro retroativo) no backup', async () => {
+    await activatePhase('phase-1', '2026-12-14');
+    const t = (await db.templates.get('p1-b'))!;
+    const done = Object.fromEntries(t.exercises.map((e) => [e.id, 1]));
+    const retro = await registerRetroactiveWorkout(
+      { date: '2026-12-14', templateId: 'p1-b', doneSets: done, durationMinutes: null, notes: '', perceivedDifficulty: null },
+      new Date(2026, 11, 14, 20).getTime(),
+    );
+    const { blob } = await exportJsonBackup();
+    const doc = JSON.parse(await blob.text());
+    expect(doc.programVersion).toBe(2);
+    await freshDb();
+    await restoreBackup(await parseBackupFile(asFile(blob, 'b.json')));
+    const back = (await db.sessions.get(retro.id))!;
+    expect(back.retroactive).toBe(true);
+    expect(back.durationMs).toBeNull();
+    expect(back.phaseWeek).toBe(1);
+    const row = back.exerciseSnapshots.find((e) => e.exerciseId === 'remada-unilateral-halter')!;
+    expect(row.unilateral).toBe(true);
+    expect(row.sideUnit).toBe('braço');
+    expect(row.sets[0]!.sides).toEqual({ left: true, right: true });
+    expect(row.sets[1]!.optional).toBe(true);
+    expect((await db.exercises.get('remada-unilateral-halter'))?.laterality).toBe('unilateral');
+    expect(await db.templates.count()).toBe((await db.templates.toArray()).length);
+    expect((await db.meta.get('programVersion'))?.value).toBe(2);
   });
 
   it('rejeita arquivos inválidos', async () => {

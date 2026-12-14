@@ -125,7 +125,7 @@ export default function TemplateEditorPage() {
                     {i + 1}. {ex?.name ?? 'Exercício removido'}
                   </span>
                   <span className="block text-sm text-muted">
-                    {it.plannedSets}× {formatTarget(it)} · {formatRest(it.restSeconds)}
+                    {it.plannedSets}× {formatTarget(it, it.measurementType, ex?.laterality === 'unilateral' ? (ex.sideUnit ?? 'lado') : null)} · {formatRest(it.restSeconds)}
                   </span>
                 </button>
                 <button type="button" aria-label="Mover para cima" disabled={i === 0} onClick={() => move(i, -1)} className="flex size-11 items-center justify-center rounded-xl disabled:opacity-30">
