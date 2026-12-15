@@ -9,6 +9,9 @@ test('importa vídeo local, reproduz offline e exclui', async ({ page, context, 
 
   await page.goto('/exercicios/leg-press-horizontal');
   await expect(page.getByRole('button', { name: 'Adicionar vídeo' })).toBeVisible();
+  const yt = page.getByRole('link', { name: 'Ver demonstração no YouTube' });
+  await expect(yt).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/results\?search_query=.+execu%C3%A7%C3%A3o%20correta$/);
+  await expect(yt).toHaveAttribute('rel', /noopener/);
   await page.getByTestId('video-input').setInputFiles(video);
   await expect(page.getByTestId('exercise-video')).toBeVisible({ timeout: 20_000 });
 

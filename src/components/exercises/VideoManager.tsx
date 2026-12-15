@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Film, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, Film, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { db } from '@/db';
 import type { Exercise } from '@/types';
 import { Button } from '@/components/common/ui';
@@ -114,6 +114,14 @@ export function VideoManager({ exercise }: { exercise: Exercise }) {
           <Button className="mt-3" variant="primary" icon={busy ? Loader2 : Upload} disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? 'Salvando…' : 'Adicionar vídeo'}
           </Button>
+          <a
+            href={youtubeSearchUrl(exercise.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium text-accent-text"
+          >
+            <ExternalLink className="size-4 shrink-0" aria-hidden /> Ver demonstração no YouTube
+          </a>
         </div>
       )}
       {busy && exercise.mediaId && <p className="mt-2 text-sm text-muted">Salvando vídeo…</p>}
@@ -124,4 +132,9 @@ export function VideoManager({ exercise }: { exercise: Exercise }) {
       )}
     </section>
   );
+}
+
+/** Busca no YouTube pelo nome do exercício. Abre fora do app; nada é baixado nem incorporado. */
+export function youtubeSearchUrl(exerciseName: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exerciseName} execução correta`)}`;
 }
