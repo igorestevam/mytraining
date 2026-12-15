@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { completeOnboarding, tab } from './helpers';
+import { completeOnboarding, MONDAY_8AM, tab } from './helpers';
 
 test('funciona offline após a preparação (modo avião)', async ({ page, context }) => {
   await page.goto('/');
@@ -39,6 +39,7 @@ test('funciona offline após a preparação (modo avião)', async ({ page, conte
 });
 
 test('inicia e conclui treino sem internet', async ({ page, context }) => {
+  await page.clock.install({ time: MONDAY_8AM }); // dia de treino fixo (independe da data real)
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect

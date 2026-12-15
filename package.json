@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "icons": "node scripts/generate-icons.mjs",
+    "splash": "node scripts/generate-splash.mjs",
     "lint": "eslint ."
   },
   "dependencies": {

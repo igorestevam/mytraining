@@ -78,6 +78,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
+        // As telas de abertura só são lidas pelo iOS ao abrir o app; não precisam ficar no cache offline.
+        globIgnores: ['splash/**'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         // A atualização só é aplicada quando o usuário confirmar (nunca durante um treino).
