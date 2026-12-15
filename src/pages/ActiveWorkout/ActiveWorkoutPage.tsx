@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  ExternalLink,
   AlertTriangle,
   Check,
   ChevronDown,
@@ -73,6 +74,7 @@ import { Badge, Button, IconButton, ProgressBar, Sheet, Stepper } from '@/compon
 import { RestTimer, type RestAction } from '@/components/timers/RestTimer';
 import { HoldTimer } from '@/components/timers/HoldTimer';
 import { VideoPlayer } from '@/components/exercises/VideoPlayer';
+import { youtubeSearchUrl } from '@/services/mediaService';
 import { EditExerciseSheet, FinishSheet, ReorderSheet, SubstituteSheet } from '@/components/workout/SessionSheets';
 import type { SessionExercise, SessionSet, SideUnit, WorkoutSession } from '@/types';
 
@@ -662,6 +664,16 @@ function ExerciseCard({
           Trocar
         </Button>
       </div>
+      {!hasVideo && (
+        <a
+          href={youtubeSearchUrl(ex.exerciseNameSnapshot)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-2 text-sm font-medium text-accent-text"
+        >
+          <ExternalLink className="size-4 shrink-0" aria-hidden /> Ver demonstração no YouTube
+        </a>
+      )}
 
       {hasOptional && (
         <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">

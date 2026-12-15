@@ -11,6 +11,7 @@ import {
   probeVideo,
   saveExerciseVideo,
   validateVideoBasics,
+  youtubeSearchUrl,
   VideoValidationError,
   VIDEO_INPUT_ACCEPT,
 } from '@/services/mediaService';
@@ -132,9 +133,4 @@ export function VideoManager({ exercise }: { exercise: Exercise }) {
       )}
     </section>
   );
-}
-
-/** Busca no YouTube pelo nome do exercício. Abre fora do app; nada é baixado nem incorporado. */
-export function youtubeSearchUrl(exerciseName: string): string {
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exerciseName} execução correta`)}`;
 }

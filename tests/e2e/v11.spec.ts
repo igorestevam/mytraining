@@ -50,6 +50,7 @@ test('unilateral: marca cada lado; a série só conta após os dois lados', asyn
   await page.getByRole('button', { name: 'Pular' }).first().click().catch(() => {}); // aquecimento recolhido, se aberto
   await page.getByRole('button', { name: /3\. Remada unilateral/ }).click();
   await expect(page.getByText('Unilateral · por braço')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver demonstração no YouTube' })).toHaveAttribute('href', /search_query=Remada%20unilateral/);
   await expect(page.getByText('10 repetições por braço').first()).toBeVisible();
   const before = await setsProgress(page);
   await page.getByRole('button', { name: 'Braço esquerdo da série 1' }).click();

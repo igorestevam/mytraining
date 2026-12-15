@@ -151,3 +151,8 @@ export async function getMediaUsageBytes(): Promise<number> {
   });
   return total;
 }
+
+/** Busca no YouTube pelo nome do exercício. Abre fora do app; nada é baixado nem incorporado. */
+export function youtubeSearchUrl(exerciseName: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exerciseName} execução correta`)}`;
+}
