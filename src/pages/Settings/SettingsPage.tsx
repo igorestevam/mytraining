@@ -27,7 +27,7 @@ import { getMediaUsageBytes } from '@/services/mediaService';
 import { usePwa, isPrecached } from '@/contexts/PwaContext';
 import { useDialog } from '@/contexts/DialogContext';
 import { useToast } from '@/contexts/ToastContext';
-import { APP_VERSION } from '@/constants';
+import { APP_VERSION, BUILD_ID } from '@/constants';
 import { formatBytes } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
 import { canVibrate } from '@/utils/feedback';
@@ -235,7 +235,7 @@ export default function SettingsPage() {
       </Card>
 
       <p className="mt-6 text-center text-xs text-muted">
-        MyTraining v{APP_VERSION} · banco local v{CURRENT_DB_VERSION}
+        MyTraining v{APP_VERSION} ({BUILD_ID}) · banco local v{CURRENT_DB_VERSION}
         <br />
         Uso pessoal · sem rastreamento · dados apenas neste aparelho
       </p>

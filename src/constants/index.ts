@@ -2,6 +2,7 @@ import type { Equipment, ExerciseCategory, MuscleGroup, PerceivedDifficulty, Sid
 
 export const APP_NAME = 'MyTraining';
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
+export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'local';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   peitoral: 'Peitoral',
