@@ -1,7 +1,7 @@
 // Gera os ícones PNG do app a partir de um SVG local, usando o Chromium do Playwright.
 // Uso: npm run icons   (os arquivos gerados ficam versionados em public/icons)
 import { chromium } from 'playwright';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,3 +54,8 @@ for (const t of targets) {
   console.log('✓', t.file);
 }
 await browser.close();
+
+// O iOS também procura o ícone nestes endereços padrão, na raiz do site.
+for (const name of ['apple-touch-icon.png', 'apple-touch-icon-precomposed.png']) {
+  await writeFile(resolve(root, 'public', name), await readFile(resolve(out, 'apple-touch-icon.png')));
+}
