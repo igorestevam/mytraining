@@ -1,8 +1,7 @@
 import { Link } from 'react-router';
-import { ChevronRight, Clock, Video, VideoOff } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type { Exercise, WorkoutTemplate } from '@/types';
 import { MUSCLE_LABELS } from '@/constants';
-import { formatRest } from '@/utils/format';
 import { formatTarget } from '@/utils/targets';
 
 /** Lista dos exercícios de uma ficha (tela Hoje / Semana). */
@@ -28,21 +27,7 @@ export function TemplateExerciseList({ template, exercises }: { template: Workou
                   {ex?.unavailable && <span className="ml-1 text-xs font-normal text-warning">(indisponível)</span>}
                 </span>
                 <span className="block text-sm text-muted">
-                  {ex ? MUSCLE_LABELS[ex.primaryMuscle] : '—'} · {sets} {sets === '1' ? 'série' : 'séries'} × {formatTarget(it, it.measurementType, ex?.laterality === 'unilateral' ? (ex.sideUnit ?? 'lado') : null)}
-                </span>
-                <span className="mt-0.5 flex items-center gap-3 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="size-3.5" aria-hidden /> {formatRest(it.restSeconds)}
-                  </span>
-                  {ex?.mediaId ? (
-                    <span className="inline-flex items-center gap-1 text-accent-text">
-                      <Video className="size-3.5" aria-hidden /> Vídeo
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <VideoOff className="size-3.5" aria-hidden /> Sem vídeo
-                    </span>
-                  )}
+                  {sets} × {formatTarget(it, it.measurementType, ex?.laterality === 'unilateral' ? (ex.sideUnit ?? 'lado') : null)}
                 </span>
               </span>
               <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />

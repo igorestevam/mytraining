@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import {
-  ExternalLink,
   AlertTriangle,
   Check,
   ChevronDown,
@@ -13,10 +12,7 @@ import {
   ListOrdered,
   MoreHorizontal,
   Pause,
-  Pencil,
   Play,
-  Plus,
-  Repeat2,
   RotateCcw,
   Timer,
   Undo2,
@@ -66,7 +62,7 @@ import {
   restartRest,
   resumeRest,
 } from '@/services/timerService';
-import { BETWEEN_SIDES_REST_SECONDS, REST_ADJUST_LARGE_MS, REST_ADJUST_SMALL_MS, MUSCLE_LABELS } from '@/constants';
+import { BETWEEN_SIDES_REST_SECONDS, REST_ADJUST_LARGE_MS, REST_ADJUST_SMALL_MS } from '@/constants';
 import { formatHMS, formatRest } from '@/utils/format';
 import { formatTarget } from '@/utils/targets';
 import { playBeep, unlockAudio, vibrate } from '@/utils/feedback';
@@ -117,7 +113,7 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
   const [finishing, setFinishing] = useState(false);
   const [correctOpen, setCorrectOpen] = useState(false);
   const [longDismissed, setLongDismissed] = useState(false);
-  const [warmupOpen, setWarmupOpen] = useState(session.warmupStatus === 'pending');
+  const [warmupOpen, setWarmupOpen] = useState(false); // recolhido: a tela mostra só o essencial
   const lastTap = useRef(0);
   const firedRest = useRef<string | null>(null);
 
@@ -233,7 +229,7 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
     try {
       await restartSession(session.id);
       firedRest.current = null;
-      setWarmupOpen(true);
+      setWarmupOpen(false);
       toast('Treino reiniciado.', 'info');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Erro ao reiniciar.', 'error');
@@ -329,7 +325,6 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
           <IconButton label="Minimizar treino (voltar às abas)" icon={ChevronDown} onClick={() => navigate('/')} className="-ml-2" />
           <div className="min-w-0 flex-1 text-center">
             <div className="truncate text-sm font-semibold">{session.workoutNameSnapshot}</div>
-            {session.phaseNameSnapshot && <div className="truncate text-xs text-muted">{session.phaseNameSnapshot}</div>}
           </div>
           <IconButton label="Mais ações do treino" icon={MoreHorizontal} onClick={() => setMenuOpen(true)} className="-mr-2" />
         </div>
@@ -347,14 +342,10 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
           </button>
         </div>
         <ProgressBar className="mt-3" value={summary.completionPercent} label="Progresso do treino" />
-        <div className="mt-1.5 flex justify-between text-xs text-muted">
+        <div className="mt-1.5 text-center text-xs text-muted">
           <span data-testid="sets-progress">
             {summary.completedSets}/{summary.plannedSets} séries
           </span>
-          <span>
-            {summary.exercisesCompleted}/{summary.exercisesTotal} exercícios
-          </span>
-          <span className="font-semibold text-fg">{summary.completionPercent}%</span>
         </div>
       </header>
 
@@ -402,7 +393,6 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
                   <li key={i}>{l}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-muted">Séries de aquecimento não contam como séries de trabalho.</p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="primary" icon={Check} onClick={() => { void run((s, n) => setWarmupStatus(s, 'done', n)); setWarmupOpen(false); }}>
                   Feito
@@ -450,17 +440,13 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
           <ExerciseCard
             key={ex.id}
             ex={ex}
-            exIdx={idx}
             paused={paused}
             hasVideo={!!liveExercise?.mediaId}
             onVideo={() => liveExercise?.mediaId && setVideoFor(liveExercise.mediaId)}
-            onEdit={() => setEditIdx(idx)}
-            onSubstitute={() => setSubIdx(idx)}
             onMenu={() => void exerciseMenu(idx)}
             onToggleSet={(s) => onToggleSet(idx, s)}
             onSkipSet={(s) => void run((x, n) => skipSet(x, idx, s.id, n))}
             onActual={(s, v) => void run((x, n) => setActualResult(x, idx, s.id, v, n))}
-            onAddSet={() => void run((s, n) => addSet(s, idx, n))}
             onSide={(s, side) => {
               if (paused) return;
               unlockAudio();
@@ -569,27 +555,15 @@ function StatusDot({ status, active }: { status: SessionExercise['status']; acti
   return <span className={`size-2 rounded-full border ${active ? 'border-on-accent' : 'border-muted'}`} aria-label="pendente" />;
 }
 
-const EX_STATUS_LABEL: Record<SessionExercise['status'], { label: string; tone: 'neutral' | 'accent' | 'success' | 'warning' }> = {
-  pending: { label: 'Pendente', tone: 'neutral' },
-  in_progress: { label: 'Em andamento', tone: 'accent' },
-  completed: { label: 'Concluído', tone: 'success' },
-  partial: { label: 'Parcial', tone: 'warning' },
-  skipped: { label: 'Pulado', tone: 'neutral' },
-};
-
 function ExerciseCard({
   ex,
-  exIdx,
   paused,
   hasVideo,
   onVideo,
-  onEdit,
-  onSubstitute,
   onMenu,
   onToggleSet,
   onSkipSet,
   onActual,
-  onAddSet,
   onSide,
   onRestBetweenSides,
   onHoldComplete,
@@ -597,95 +571,74 @@ function ExerciseCard({
   vibration,
 }: {
   ex: SessionExercise;
-  exIdx: number;
   paused: boolean;
   hasVideo: boolean;
   onVideo: () => void;
-  onEdit: () => void;
-  onSubstitute: () => void;
   onMenu: () => void;
   onToggleSet: (s: SessionSet) => void;
   onSkipSet: (s: SessionSet) => void;
   onActual: (s: SessionSet, v: number | null) => void;
-  onAddSet: () => void;
   onSide: (s: SessionSet, side: 'left' | 'right') => void;
   onRestBetweenSides: () => void;
   onHoldComplete: (s: SessionSet, seconds: number) => void;
   sound: boolean;
   vibration: boolean;
 }) {
-  const st = EX_STATUS_LABEL[ex.status];
+  const [tipsOpen, setTipsOpen] = useState(false);
   const isDuration = ex.measurementType === 'duration';
   const sideUnit = ex.unilateral ? (ex.sideUnit ?? 'lado') : null;
   const pendingSet = ex.sets.find((s) => s.status === 'pending');
   const hasOptional = ex.sets.some((s) => s.optional);
   const halfDone = ex.unilateral ? ex.sets.find((s) => s.status === 'pending' && s.sides && s.sides.left !== s.sides.right) : undefined;
+  const meta = [
+    `${ex.sets.length} ${ex.sets.length === 1 ? 'série' : 'séries'}`,
+    `descanso ${formatRest(ex.restSeconds)}`,
+    ex.targetRIR !== null ? `RIR ~${ex.targetRIR}` : null,
+    sideUnit ? `por ${sideUnit}` : null,
+  ].filter(Boolean);
+  // Orientações ficam recolhidas atrás do botão de dicas, para a tela mostrar só o essencial.
+  const tips = [
+    ex.notes || null,
+    hasOptional ? 'Semana 1: a 2ª série é opcional, conforme sua adaptação e recuperação. Fazer apenas 1 série não é falha.' : null,
+    sideUnit
+      ? `Cada série inclui os dois lados (${sideLabel(sideUnit, 'left').toLowerCase()} e ${sideLabel(sideUnit, 'right').toLowerCase()}). O descanso completo começa após os dois lados.`
+      : null,
+    !isDuration ? 'Registrar as repetições é opcional. Ao atingir o topo da faixa em todas as séries com boa técnica, aumente um pouco a carga na próxima sessão.' : null,
+  ].filter((t): t is string => !!t);
   return (
     <article className="animate-fade-in rounded-3xl border border-line bg-card p-4" aria-labelledby={`ex-${ex.id}`}>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Exercício {exIdx + 1} · {MUSCLE_LABELS[ex.muscleSnapshot]}
-          </p>
-          <h2 id={`ex-${ex.id}`} className="mt-0.5 text-2xl font-bold leading-tight">
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1 pt-1">
+          <h2 id={`ex-${ex.id}`} className="text-xl font-bold leading-tight">
             {ex.exerciseNameSnapshot}
           </h2>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Badge tone={st.tone}>{st.label}</Badge>
-            <Badge>
-              {ex.sets.length} {ex.sets.length === 1 ? 'série' : 'séries'}
-            </Badge>
-            <Badge>Descanso {formatRest(ex.restSeconds)}</Badge>
-            {ex.targetRIR !== null && <Badge tone="accent">RIR ~{ex.targetRIR}</Badge>}
-            {sideUnit && <Badge tone="accent">Unilateral · por {sideUnit}</Badge>}
-          </div>
+          <p className="mt-1 text-sm text-muted">{meta.join(' · ')}</p>
         </div>
-        <IconButton label={`Opções de ${ex.exerciseNameSnapshot}`} icon={MoreHorizontal} onClick={onMenu} variant="secondary" />
-      </div>
-      {ex.notes && (
-        <p className="mt-3 flex gap-2 rounded-2xl bg-surface p-3 text-sm text-muted">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> {ex.notes}
-        </p>
-      )}
-      <div className="mt-3 grid grid-cols-3 gap-2">
         {hasVideo ? (
-          <Button size="sm" icon={Video} onClick={onVideo}>
-            Vídeo
-          </Button>
+          <IconButton label="Vídeo" icon={Video} onClick={onVideo} />
         ) : (
-          <Link to={`/exercicios/${ex.exerciseId}`} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-2 text-sm">
-            <Plus className="size-4" aria-hidden /> Vídeo
-          </Link>
+          <a
+            href={youtubeSearchUrl(ex.exerciseNameSnapshot)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Ver demonstração no YouTube"
+            title="Ver demonstração no YouTube"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl text-muted active:scale-95"
+          >
+            <Video className="size-5" aria-hidden />
+          </a>
         )}
-        <Button size="sm" icon={Pencil} onClick={onEdit}>
-          Editar
-        </Button>
-        <Button size="sm" icon={Repeat2} onClick={onSubstitute}>
-          Trocar
-        </Button>
+        {tips.length > 0 && (
+          <IconButton label={tipsOpen ? 'Ocultar dicas' : 'Dicas'} icon={Info} onClick={() => setTipsOpen((o) => !o)} aria-expanded={tipsOpen} className={tipsOpen ? 'text-accent-text' : 'text-muted'} />
+        )}
+        <IconButton label={`Opções de ${ex.exerciseNameSnapshot}`} icon={MoreHorizontal} onClick={onMenu} className="text-muted" />
       </div>
-      {!hasVideo && (
-        <a
-          href={youtubeSearchUrl(ex.exerciseNameSnapshot)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2 flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-2 text-sm font-medium text-accent-text"
-        >
-          <ExternalLink className="size-4 shrink-0" aria-hidden /> Ver demonstração no YouTube
-        </a>
-      )}
-
-      {hasOptional && (
-        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
-          <strong className="text-fg">Semana 1:</strong> a 2ª série é opcional, conforme sua adaptação e recuperação. Fazer apenas 1 série
-          não é falha.
-        </p>
-      )}
-      {sideUnit && (
-        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
-          Cada série inclui os dois lados ({sideLabel(sideUnit, 'left')} e {sideLabel(sideUnit, 'right').toLowerCase()}). Marque cada lado
-          ou conclua a série inteira; o descanso completo começa após os dois lados e o volume conta uma vez.
-        </p>
+      {tipsOpen && (
+        <ul className="mt-3 space-y-2 rounded-2xl bg-surface p-3 text-sm text-muted">
+          {tips.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
       )}
       {isDuration && pendingSet && (
         <HoldTimer
@@ -787,15 +740,6 @@ function ExerciseCard({
         <Button size="sm" icon={Timer} className="mt-2" onClick={onRestBetweenSides} disabled={paused}>
           Descansar entre lados ({BETWEEN_SIDES_REST_SECONDS} s)
         </Button>
-      )}
-      <Button size="sm" variant="ghost" icon={Plus} className="mt-2" onClick={onAddSet} disabled={paused}>
-        Adicionar série
-      </Button>
-      {!isDuration && (
-        <p className="mt-2 text-xs text-muted">
-          Registrar as repetições é opcional. Ao atingir o topo da faixa em todas as séries com boa técnica, considere aumentar
-          discretamente a resistência na próxima sessão.
-        </p>
       )}
     </article>
   );

@@ -4,7 +4,6 @@ import { MONDAY_8AM, setupFresh, startWorkout, setsProgress, tab } from './helpe
 test('registra o primeiro treino (14/12) depois de feito e mostra quarta como próximo treino', async ({ page }) => {
   // Fim do dia de 14/12/2026: o treino foi feito sem o cronômetro.
   await setupFresh(page, new Date('2026-12-14T20:00:00-03:00'));
-  await expect(page.getByText('Semana 1:')).toBeVisible(); // 2ª série opcional
   await page.getByRole('link', { name: /Já treinei hoje sem o cronômetro/ }).click();
   await expect(page).toHaveURL(/\/historico\/registrar\?data=2026-12-14&ficha=p1-a/);
   await expect(page.getByText('Treino programado para esta data')).toBeVisible();
@@ -47,9 +46,10 @@ test('unilateral: marca cada lado; a série só conta após os dois lados', asyn
   await setupFresh(page, new Date('2026-12-16T08:00:00-03:00')); // quarta: Full Body B
   await expect(page.getByRole('heading', { name: 'Full Body B' })).toBeVisible();
   await startWorkout(page);
-  await page.getByRole('button', { name: 'Pular' }).first().click().catch(() => {}); // aquecimento recolhido, se aberto
   await page.getByRole('button', { name: /3\. Remada unilateral/ }).click();
-  await expect(page.getByText('Unilateral · por braço')).toBeVisible();
+  await expect(page.getByText(/· por braço$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Dicas' }).click(); // orientações ficam recolhidas
+  await expect(page.getByText(/^Semana 1: a 2ª série é opcional/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver demonstração no YouTube' })).toHaveAttribute('href', /search_query=Remada%20unilateral/);
   await expect(page.getByText('10 repetições por braço').first()).toBeVisible();
   const before = await setsProgress(page);

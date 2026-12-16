@@ -8,9 +8,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Dumbbell,
   Flame,
-  Layers,
   ListTree,
   Play,
   RotateCcw,
@@ -35,7 +33,7 @@ import { formatDuration } from '@/utils/format';
 import { estimateTemplateMinutes, totalPlannedSets } from '@/utils/estimate';
 import { WEEKDAY_LABELS, WEEKDAY_SHORT } from '@/constants';
 import { Badge, Button, Card, ProgressBar, SectionTitle } from '@/components/common/ui';
-import { TemplateExerciseList, templateMuscles } from '@/components/workout/TemplateExerciseList';
+import { TemplateExerciseList } from '@/components/workout/TemplateExerciseList';
 import { useDialog } from '@/contexts/DialogContext';
 import { useToast } from '@/contexts/ToastContext';
 import { applyRepRangeProgression, repRangeChanges } from '@/services/programService';
@@ -82,7 +80,6 @@ export function TodayPage() {
   const rangeProg = phase?.repRangeProgression ?? null;
   const canRaiseRanges =
     !!rangeProg && weekNumber >= rangeProg.fromWeek && repRangeChanges(phaseTemplates, exercises, rangeProg) > 0;
-  const optionalWeek = !!phase?.optionalExtraSetsUntilWeek && weekNumber <= phase.optionalExtraSetsUntilWeek;
   // Dias programados desta semana (até hoje) sem treino registrado — permite registrar depois.
   const unregistered = weekPlan.filter(
     (d) =>
@@ -233,12 +230,9 @@ export function TodayPage() {
               <h2 id="today-workout" className="mt-1 text-2xl font-bold">
                 {template.name}
               </h2>
-              <p className="mt-1 text-sm text-muted">{templateMuscles(template, exercises).join(' · ')}</p>
-              <dl className="mt-4 grid grid-cols-3 gap-2">
-                <Stat icon={Dumbbell} label="Exercícios" value={String(template.exercises.length)} />
-                <Stat icon={Layers} label="Séries" value={String(totalPlannedSets(template))} />
-                <Stat icon={Clock} label="Duração" value={`~${estimateTemplateMinutes(template)} min`} />
-              </dl>
+              <p className="mt-1 text-sm text-muted">
+                {template.exercises.length} exercícios · {totalPlannedSets(template)} séries · ~{estimateTemplateMinutes(template)} min
+              </p>
             </div>
             <div className="p-4 pt-2">
               <Button
@@ -264,17 +258,6 @@ export function TodayPage() {
               )}
             </div>
           </Card>
-          {optionalWeek && (
-            <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
-              <strong className="text-fg">Semana {weekNumber}:</strong> a 2ª série de cada exercício é opcional, conforme sua
-              adaptação e recuperação. Fazer apenas 1 série não é falha.
-            </p>
-          )}
-          {phase?.effortGuidelines && (
-            <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
-              <strong className="text-fg">Esforço:</strong> {phase.effortGuidelines}
-            </p>
-          )}
           <SectionTitle
             action={
               <Link to={`/fichas/${template.id}`} className="text-sm font-medium text-accent-text">
