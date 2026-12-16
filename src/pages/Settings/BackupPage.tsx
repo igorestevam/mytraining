@@ -155,10 +155,6 @@ export default function BackupPage() {
 
       <SectionTitle>Importar</SectionTitle>
       <Card>
-        <p className="text-sm text-muted">
-          Selecione um backup .json ou .zip do MyTraining (pelo app Arquivos). O conteúdo é validado e um resumo é exibido antes de qualquer
-          alteração.
-        </p>
         {open && <p className="mt-2 text-sm text-warning">Finalize ou cancele o treino em andamento antes de restaurar um backup.</p>}
         <input ref={inputRef} type="file" accept=".json,.zip,application/json,application/zip" className="sr-only" data-testid="backup-input" aria-label="Selecionar arquivo de backup" onChange={(e) => void onFile(e.target.files?.[0])} />
         <Button className="mt-3" full icon={busy === 'parse' ? Loader2 : Upload} disabled={!!busy || !!open} onClick={() => inputRef.current?.click()}>

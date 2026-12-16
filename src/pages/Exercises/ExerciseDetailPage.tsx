@@ -5,7 +5,7 @@ import { db } from '@/db';
 import { useExercises, useSettings, useTemplates, usePhases } from '@/hooks/useData';
 import { Badge, Button, Card, PageHeader, SectionTitle } from '@/components/common/ui';
 import { VideoManager } from '@/components/exercises/VideoManager';
-import { CATEGORY_LABELS, EQUIPMENT_LABELS, MUSCLE_LABELS } from '@/constants';
+import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '@/constants';
 import { deleteExercise, getExerciseUsage, setExerciseArchived } from '@/services/exerciseService';
 import { addExerciseToTemplate } from '@/services/programService';
 import { useDialog } from '@/contexts/DialogContext';
@@ -86,10 +86,6 @@ export default function ExerciseDetailPage() {
       />
       <div className="flex flex-wrap gap-1.5">
         <Badge tone="accent">{MUSCLE_LABELS[exercise.primaryMuscle]}</Badge>
-        {exercise.secondaryMuscles.map((m) => (
-          <Badge key={m}>{MUSCLE_LABELS[m]}</Badge>
-        ))}
-        <Badge>{CATEGORY_LABELS[exercise.category]}</Badge>
         {exercise.equipment.map((e) => (
           <Badge key={e}>{EQUIPMENT_LABELS[e]}</Badge>
         ))}
@@ -97,15 +93,9 @@ export default function ExerciseDetailPage() {
         {exercise.archived && <Badge tone="warning">Arquivado</Badge>}
         {exercise.unavailable && <Badge tone="warning">Equipamento indisponível na academia</Badge>}
       </div>
-      {exercise.unavailable && (
-        <p className="mt-3 rounded-2xl bg-surface p-3 text-sm text-muted">
-          Este exercício depende de um equipamento que não está disponível na sua academia. Ele foi mantido por causa do histórico e
-          dos vídeos; as fichas padrão usam alternativas.
-        </p>
-      )}
       {exercise.description && <p className="mt-3 text-muted">{exercise.description}</p>}
 
-      <SectionTitle>Vídeo de execução</SectionTitle>
+      <SectionTitle>Vídeo</SectionTitle>
       <VideoManager exercise={exercise} />
 
       {exercise.instructions.length > 0 && (
@@ -120,30 +110,15 @@ export default function ExerciseDetailPage() {
           </Card>
         </>
       )}
-      {exercise.commonMistakes.length > 0 && (
-        <>
-          <SectionTitle>Erros comuns</SectionTitle>
-          <Card>
-            <ul className="list-disc space-y-1 pl-5 text-muted">
-              {exercise.commonMistakes.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-          </Card>
-        </>
-      )}
-      {exercise.precautions.length > 0 && (
-        <>
-          <SectionTitle>Cuidados importantes</SectionTitle>
-          <Card className="border-warning/30">
-            <ul className="list-disc space-y-1 pl-5 text-muted">
-              {exercise.precautions.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-muted">Em caso de dúvida sobre a execução, procure um profissional de educação física.</p>
-          </Card>
-        </>
+      {(exercise.commonMistakes.length > 0 || exercise.precautions.length > 0) && (
+        <details className="mt-4 rounded-2xl border border-line bg-card p-4">
+          <summary className="cursor-pointer font-semibold">Erros comuns e cuidados</summary>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-muted">
+            {[...exercise.commonMistakes, ...exercise.precautions].map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {alternatives.length > 0 && (
         <>
@@ -153,19 +128,14 @@ export default function ExerciseDetailPage() {
               <li key={a!.id}>
                 <Link to={`/exercicios/${a!.id}`} className="block rounded-2xl border border-line bg-card p-3 active:bg-card-hover">
                   {a!.name}
-                  <span className="block text-sm text-muted">{MUSCLE_LABELS[a!.primaryMuscle]}</span>
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">
-            As alternativas não são necessariamente equivalentes do ponto de vista biomecânico e podem ter estímulo e dificuldade
-            diferentes. Não use substituições para tratar dor ou lesão — em caso de dor, interrompa e procure avaliação profissional.
-          </p>
         </>
       )}
 
-      <SectionTitle>Uso</SectionTitle>
+      <SectionTitle>Nas fichas</SectionTitle>
       <Card>
         {usage?.templates.length ? (
           <ul className="space-y-1">
@@ -181,7 +151,6 @@ export default function ExerciseDetailPage() {
         ) : (
           <p className="text-muted">Não está em nenhuma ficha.</p>
         )}
-        <p className="mt-2 text-sm text-muted">Presente em {usage?.sessions ?? 0} treino(s) do histórico.</p>
       </Card>
 
       <div className="mt-6 flex flex-col gap-2">

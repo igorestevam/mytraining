@@ -25,9 +25,6 @@ export default function PhasesPage() {
           />
         }
       />
-      <p className="mb-4 text-sm text-muted">
-        As fases são modelos editáveis. A troca de fase nunca acontece automaticamente — você decide quando avançar, permanecer ou voltar.
-      </p>
       {phases && settings && <PhaseTimeline phases={phases} activePhaseId={settings.activePhaseId} startedAt={settings.phaseStartedAt} today={today} />}
       <ul className="flex flex-col gap-2">
         {phases?.map((p) => {
@@ -69,7 +66,6 @@ function PhaseTimeline({
 }) {
   const timeline = estimatePhaseTimeline(phases, activePhaseId, startedAt, today);
   if (!timeline.some((t) => t.start)) return null;
-  const last = timeline[timeline.length - 1];
   return (
     <section aria-labelledby="timeline-title" className="mb-4 rounded-3xl border border-line bg-card p-4">
       <h2 id="timeline-title" className="font-semibold">
@@ -89,10 +85,6 @@ function PhaseTimeline({
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-xs text-muted">
-        Datas de referência para planejamento. Não há avanço automático: se você permanecer mais tempo em uma fase, as datas
-        seguintes são recalculadas a partir da mudança efetiva.{last ? ` ${last.name} pode ser mantida após a semana 12.` : ''}
-      </p>
     </section>
   );
 }

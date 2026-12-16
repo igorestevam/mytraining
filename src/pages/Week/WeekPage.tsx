@@ -197,7 +197,7 @@ export default function WeekPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{state === 'rest' ? 'Descanso' : (name ?? 'Treino')}</div>
-                  <div className={`flex items-center gap-1 text-sm ${ui.cls}`}>
+                  <div className={`flex items-center gap-1 text-sm ${ui.cls} ${state === 'rest' && !isToday ? 'hidden' : ''}`}>
                     <Icon className="size-4" aria-hidden /> {ui.label}
                     {p.overridden && <span className="text-xs text-muted"> · ajustado</span>}
                     {isToday && <span className="text-xs text-muted"> · hoje</span>}
@@ -210,17 +210,6 @@ export default function WeekPage() {
         })}
       </ul>
 
-      <details className="mt-4 rounded-2xl bg-surface p-3 text-sm text-muted">
-        <summary className="cursor-pointer font-medium text-fg">Legenda</summary>
-        <ul className="mt-2 grid grid-cols-2 gap-2">
-          {Object.entries(STATE_UI).map(([k, v]) => (
-            <li key={k} className={`flex items-center gap-1 ${v.cls}`}>
-              <v.icon className="size-4" aria-hidden /> {v.label}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2">Descanso programado não é falha. Treinos perdidos não são transferidos automaticamente — reagende se quiser.</p>
-      </details>
 
       {selectedPlan && (
         <Sheet open onClose={() => setSelected(null)} title={`${WEEKDAY_LABELS[selectedPlan.weekday]}, ${formatDayMonth(selectedPlan.date)}`}>

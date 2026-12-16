@@ -355,7 +355,6 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
             <Pause className="size-5 text-warning" aria-hidden />
             <div className="flex-1 text-sm">
               <div className="font-semibold">Treino pausado</div>
-              <div className="text-muted">O cronômetro está parado. Seu progresso está salvo.</div>
             </div>
             <Button size="sm" variant="primary" onClick={() => void onPauseToggle()}>
               Retomar
@@ -410,7 +409,6 @@ function ActiveWorkout({ session, settings }: { session: WorkoutSession; setting
             <Check className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
             <div className="flex-1">
               <div className="font-semibold">Séries obrigatórias concluídas</div>
-              <div className="text-muted">Restam apenas séries opcionais. Você pode fazê-las ou finalizar o treino — não é falha.</div>
             </div>
             <Button size="sm" variant="primary" onClick={() => void openFinish()}>
               Finalizar

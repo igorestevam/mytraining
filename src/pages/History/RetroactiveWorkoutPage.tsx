@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { CalendarCheck, Info } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { useExerciseMap, usePhases, usePlanContext, useSettings, useTemplates, useToday } from '@/hooks/useData';
 import { resolveDayPlan } from '@/services/scheduleService';
 import { DuplicateWorkoutError, findRegisteredWorkout, registerRetroactiveWorkout } from '@/services/retroactiveService';
@@ -93,11 +93,6 @@ export default function RetroactiveWorkoutPage() {
   return (
     <div className="animate-fade-in pb-8">
       <PageHeader title="Registrar treino realizado" back="/historico" />
-      <p className="mb-3 flex gap-2 rounded-2xl bg-surface p-3 text-sm text-muted">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Use para um treino que você fez sem o cronômetro do aplicativo. Confirme apenas o que realmente fez — nada é preenchido por
-        suposição.
-      </p>
 
       <Card>
         <div className="flex flex-col gap-3">
@@ -156,11 +151,6 @@ export default function RetroactiveWorkoutPage() {
           >
             Séries realizadas
           </SectionTitle>
-          {optionalFrom !== null && (
-            <p className="mb-2 rounded-2xl bg-surface p-3 text-sm text-muted">
-              Semana 1: a 2ª série de cada exercício era opcional. Fazer apenas 1 série não é falha.
-            </p>
-          )}
           <ol className="flex flex-col gap-2">
             {items.map((it, i) => {
               const ex = exercises.get(it.exerciseId);

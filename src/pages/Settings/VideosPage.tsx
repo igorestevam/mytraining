@@ -19,10 +19,6 @@ export default function VideosPage() {
   return (
     <div className="animate-fade-in">
       <PageHeader title="Vídeos" subtitle={`${media?.length ?? 0} vídeo(s) · ${formatBytes(total)}`} back="/ajustes" />
-      <p className="mb-3 text-sm text-muted">
-        Os vídeos ficam salvos apenas neste aparelho e funcionam sem internet. Para adicionar, abra um exercício e toque em Adicionar
-        vídeo.
-      </p>
       {media && media.length === 0 && (
         <EmptyState icon={Film} title="Nenhum vídeo importado">
           Importe vídeos que você tem autorização para usar, pela galeria ou pelo app Arquivos.

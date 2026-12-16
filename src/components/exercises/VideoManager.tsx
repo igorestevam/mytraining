@@ -109,8 +109,7 @@ export function VideoManager({ exercise }: { exercise: Exercise }) {
         <div className="rounded-2xl border border-dashed border-line p-5 text-center">
           <Film className="mx-auto size-8 text-muted" aria-hidden />
           <p className="mt-2 text-sm text-muted">
-            Nenhum vídeo. Importe um vídeo seu da galeria ou do app Arquivos (MP4 H.264/AAC recomendado, até{' '}
-            {settings?.maxVideoSizeMB ?? 50} MB).
+            Nenhum vídeo
           </p>
           <Button className="mt-3" variant="primary" icon={busy ? Loader2 : Upload} disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? 'Salvando…' : 'Adicionar vídeo'}

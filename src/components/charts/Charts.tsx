@@ -106,9 +106,6 @@ export function MuscleBars({ data }: { data: Array<{ muscle: MuscleGroup; sets: 
           </li>
         ))}
       </ul>
-      <figcaption className="mt-2 text-xs text-muted">
-        Conta apenas o músculo principal de cada exercício. Séries indiretas não são somadas como equivalentes.
-      </figcaption>
     </figure>
   );
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarCheck, ChevronRight, History as HistoryIcon } from 'lucide-react';
 import { useCompletedSessions, usePhases, usePlanContext, useSettings, useToday } from '@/hooks/useData';
-import { Badge, Card, EmptyState, PageHeader, Segmented, SectionTitle, inputClass } from '@/components/common/ui';
+import { Card, EmptyState, PageHeader, Segmented, SectionTitle, inputClass } from '@/components/common/ui';
 import { ConsistencyCalendar, MuscleBars, StatTile, WeeklyFrequencyChart } from '@/components/charts/Charts';
 import {
   computeMuscleDistribution,
@@ -14,7 +14,6 @@ import {
 import { countPlannedWorkouts, resolveWeekPlan } from '@/services/scheduleService';
 import { addDays, endOfMonth, formatMonthYear, formatShortDate, mondayOf, startOfMonth } from '@/utils/date';
 import { formatDuration } from '@/utils/format';
-import { DIFFICULTY_LABELS } from '@/constants';
 import type { WorkoutSession } from '@/types';
 
 type Tab = 'treinos' | 'estatisticas';
@@ -125,7 +124,6 @@ function SessionsList() {
           </>
         )}
       </div>
-      <p className="mt-3 text-sm text-muted">{filtered.length} treino(s) encontrado(s)</p>
       {groups.map(([month, list]) => (
         <section key={month}>
           <SectionTitle>{formatMonthYear(`${month}-01`)}</SectionTitle>
@@ -136,13 +134,8 @@ function SessionsList() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{s.workoutNameSnapshot}</div>
                     <div className="text-sm text-muted">
-                      {formatShortDate(s.workoutDate)} · {s.durationMs === null ? 'duração não informada' : formatDuration(s.durationMs)}
-                      {s.retroactive ? ' · registrado depois' : ''} · {s.summary?.completedSets ?? 0}/{s.summary?.plannedSets ?? 0} séries
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <Badge tone={(s.summary?.completionPercent ?? 0) >= 100 ? 'success' : 'warning'}>{s.summary?.completionPercent ?? 0}%</Badge>
-                      {s.perceivedDifficulty && <Badge>{DIFFICULTY_LABELS[s.perceivedDifficulty]}</Badge>}
-                      {s.phaseNameSnapshot && <Badge>{s.phaseNameSnapshot.split(' — ')[0]}</Badge>}
+                      {formatShortDate(s.workoutDate)}
+                      {s.durationMs !== null ? ` · ${formatDuration(s.durationMs)}` : ''} · {s.summary?.completedSets ?? 0}/{s.summary?.plannedSets ?? 0} séries
                     </div>
                   </div>
                   <ChevronRight className="size-5 text-muted" aria-hidden />
@@ -196,13 +189,11 @@ function StatsView() {
 
       <SectionTitle>Frequência semanal</SectionTitle>
       <Card>
-        <p className="mb-2 text-sm text-muted">
-          {evaluatedWeeks > 0
-            ? `${completeWeeks} de ${evaluatedWeeks} semana(s) completa(s). `
-            : 'Ainda não há semanas encerradas para avaliar. '}
-          Uma semana é completa quando os treinos programados foram feitos — dias de
-          descanso não contam como falha.
-        </p>
+        {evaluatedWeeks > 0 && (
+          <p className="mb-2 text-sm text-muted">
+            {completeWeeks} de {evaluatedWeeks} semana(s) completa(s)
+          </p>
+        )}
         <WeeklyFrequencyChart data={freq} />
         <p className="mt-1 text-xs text-muted">Treinos programados calculados com o cronograma atual da fase ativa.</p>
       </Card>
@@ -227,9 +218,6 @@ function StatsView() {
         </div>
         <MuscleBars data={dist} />
       </Card>
-      <p className="mt-4 text-xs text-muted">
-        O MyTraining mede consistência e execução dos treinos. Ele não estima massa muscular, gordura corporal ou calorias.
-      </p>
     </div>
   );
 }

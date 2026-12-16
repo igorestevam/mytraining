@@ -176,11 +176,6 @@ export function SubstituteSheet({
 
   return (
     <Sheet open onClose={onClose} title={`Substituir: ${ex.exerciseNameSnapshot}`}>
-      <p className="mb-3 text-sm text-muted">
-        As alternativas não são necessariamente equivalentes do ponto de vista biomecânico e podem ter estímulo e dificuldade
-        diferentes. Ajuste a resistência com cautela. Não use substituições para tratar dor ou lesão — em caso de dor, interrompa e
-        procure avaliação.
-      </p>
       <Segmented label="Aplicar substituição a" value={scope} onChange={setScope} options={SCOPE_OPTIONS} />
       {alternatives.length > 0 && (
         <>

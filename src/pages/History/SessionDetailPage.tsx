@@ -4,9 +4,9 @@ import { Check, CircleSlash, Minus, Trash2 } from 'lucide-react';
 import { db } from '@/db';
 import { Badge, Button, Card, PageHeader, SectionTitle } from '@/components/common/ui';
 import { formatDuration } from '@/utils/format';
-import { formatShortDate, formatTime } from '@/utils/date';
+import { formatShortDate } from '@/utils/date';
 import { formatTargetShort } from '@/utils/targets';
-import { DIFFICULTY_LABELS, MUSCLE_LABELS } from '@/constants';
+import { DIFFICULTY_LABELS } from '@/constants';
 import { deleteHistorySession } from '@/services/workoutService';
 import { useDialog } from '@/contexts/DialogContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -55,41 +55,26 @@ export default function SessionDetailPage() {
       <PageHeader title={s.workoutNameSnapshot} subtitle={formatShortDate(s.workoutDate)} back="/historico" />
       <Card>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          <dt className="text-muted">Fase</dt>
-          <dd className="text-right">{s.phaseNameSnapshot ?? '—'}</dd>
-          {!s.retroactive && (
-            <>
-              <dt className="text-muted">Início</dt>
-              <dd className="text-right">{formatTime(s.startedAt)}</dd>
-              <dt className="text-muted">Término</dt>
-              <dd className="text-right">{s.finishedAt ? formatTime(s.finishedAt) : '—'}</dd>
-            </>
-          )}
-          <dt className="text-muted">Duração ativa</dt>
+          <dt className="text-muted">Duração</dt>
           <dd className="tabular text-right font-semibold">{s.durationMs === null ? 'Não informada' : formatDuration(s.durationMs)}</dd>
-          <dt className="text-muted">Exercícios concluídos</dt>
+          <dt className="text-muted">Exercícios</dt>
           <dd className="text-right">
             {sum?.exercisesCompleted ?? 0} de {sum?.exercisesTotal ?? 0}
           </dd>
-          <dt className="text-muted">Exercícios pulados</dt>
-          <dd className="text-right">{sum?.exercisesSkipped ?? 0}</dd>
-          <dt className="text-muted">Séries realizadas</dt>
+          <dt className="text-muted">Séries</dt>
           <dd className="text-right">
             {sum?.completedSets ?? 0} de {sum?.plannedSets ?? 0}
           </dd>
           <dt className="text-muted">Conclusão</dt>
           <dd className="text-right font-semibold">{sum?.completionPercent ?? 0}%</dd>
-          <dt className="text-muted">Percepção</dt>
-          <dd className="text-right">{s.perceivedDifficulty ? DIFFICULTY_LABELS[s.perceivedDifficulty] : '—'}</dd>
-          <dt className="text-muted">Aquecimento</dt>
-          <dd className="text-right">{s.warmupStatus === 'done' ? 'Realizado' : s.warmupStatus === 'skipped' ? 'Pulado' : '—'}</dd>
+          {s.perceivedDifficulty && (
+            <>
+              <dt className="text-muted">Percepção</dt>
+              <dd className="text-right">{DIFFICULTY_LABELS[s.perceivedDifficulty]}</dd>
+            </>
+          )}
         </dl>
-        {s.manual && <p className="mt-3 text-xs text-muted">Treino iniciado manualmente (fora da programação).</p>}
-        {s.retroactive && (
-          <p className="mt-3 text-xs text-muted">
-            Registrado depois de realizado. Horário de início não registrado{s.durationMs === null ? ' e duração não informada (não entra na média de duração)' : ''}.
-          </p>
-        )}
+        {s.retroactive && <p className="mt-3 text-xs text-muted">Registrado depois de realizado.</p>}
         {s.notes && <p className="mt-3 rounded-2xl bg-surface p-3 text-sm">{s.notes}</p>}
       </Card>
 
@@ -101,10 +86,7 @@ export default function SessionDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold">{e.exerciseNameSnapshot}</div>
-                  <div className="text-xs text-muted">
-                    {MUSCLE_LABELS[e.muscleSnapshot]}
-                    {e.unilateral ? ` · por ${e.sideUnit ?? 'lado'}` : ''}
-                  </div>
+                  {e.unilateral && <div className="text-xs text-muted">por {e.sideUnit ?? 'lado'}</div>}
                 </div>
                 <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>
               </div>

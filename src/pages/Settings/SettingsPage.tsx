@@ -19,7 +19,7 @@ import {
 import { db } from '@/db';
 import { CURRENT_DB_VERSION } from '@/db/migrations';
 import { usePhases, useSettings, useOpenSession } from '@/hooks/useData';
-import { Badge, Card, Field, ListButton, PageHeader, SectionTitle, Segmented, Stepper, Toggle, inputClass } from '@/components/common/ui';
+import { Card, Field, ListButton, PageHeader, SectionTitle, Segmented, Stepper, Toggle, inputClass } from '@/components/common/ui';
 import { updateSettings, deleteAllData } from '@/services/settingsService';
 import { restoreDefaultProgram } from '@/services/programService';
 import { getStorageInfo, requestPersistentStorage, type StorageInfo } from '@/services/storageService';
@@ -31,7 +31,6 @@ import { APP_VERSION, BUILD_ID } from '@/constants';
 import { formatBytes } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
 import { canVibrate } from '@/utils/feedback';
-import { isStandalone } from '@/utils/platform';
 import type { ThemePreference } from '@/types';
 
 export default function SettingsPage() {
@@ -129,7 +128,6 @@ export default function SettingsPage() {
         <ListButton
           icon={CalendarRange}
           title="Dias de treinamento"
-          subtitle="Programação semanal da fase ativa"
           onClick={() => navigate(activePhase ? `/fases/${activePhase.id}` : '/fases')}
           right={<ChevronRight className="size-5 text-muted" />}
         />
@@ -137,15 +135,15 @@ export default function SettingsPage() {
           <Stepper label="Descanso padrão" suffix="s" value={settings.defaultRestSeconds} min={15} max={600} step={15} onChange={(v) => void updateSettings({ defaultRestSeconds: v })} />
         </div>
         <div className="px-3">
-          <Toggle label="Descanso automático" description="Inicia o cronômetro ao concluir uma série." checked={settings.automaticRestTimer} onChange={(v) => void updateSettings({ automaticRestTimer: v })} />
-          <Toggle label="Sons" description="Aviso sonoro ao fim do descanso (com o app aberto)." checked={settings.soundEnabled} onChange={(v) => void updateSettings({ soundEnabled: v })} />
+          <Toggle label="Descanso automático" checked={settings.automaticRestTimer} onChange={(v) => void updateSettings({ automaticRestTimer: v })} />
+          <Toggle label="Sons" checked={settings.soundEnabled} onChange={(v) => void updateSettings({ soundEnabled: v })} />
           <Toggle
             label="Vibração"
-            description={canVibrate() ? 'Vibra ao fim do descanso.' : 'Não suportada neste navegador (o Safari do iPhone não permite).'}
+            description={canVibrate() ? undefined : 'Indisponível no iPhone'}
             checked={settings.vibrationEnabled}
             onChange={(v) => void updateSettings({ vibrationEnabled: v })}
           />
-          <Toggle label="Manter tela ligada no treino" description="Quando suportado pelo navegador." checked={settings.keepScreenOn} onChange={(v) => void updateSettings({ keepScreenOn: v })} />
+          <Toggle label="Manter tela ligada no treino" checked={settings.keepScreenOn} onChange={(v) => void updateSettings({ keepScreenOn: v })} />
         </div>
       </Card>
 
@@ -160,7 +158,7 @@ export default function SettingsPage() {
         />
         <ListButton icon={Film} title="Gerenciar vídeos" subtitle={`${videoCount ?? 0} vídeo(s) · ${formatBytes(mediaBytes)}`} onClick={() => navigate('/ajustes/videos')} right={<ChevronRight className="size-5 text-muted" />} />
         <div className="flex flex-col gap-3 px-3 py-2">
-          <Stepper label="Lembrete de backup a cada (dias, 0 = desativado)" value={settings.backupReminderDays} min={0} max={90} onChange={(v) => void updateSettings({ backupReminderDays: v })} />
+          <Stepper label="Lembrete de backup (dias)" value={settings.backupReminderDays} min={0} max={90} onChange={(v) => void updateSettings({ backupReminderDays: v })} />
           <Stepper label="Tamanho máximo por vídeo" suffix="MB" value={settings.maxVideoSizeMB} min={5} max={500} step={5} onChange={(v) => void updateSettings({ maxVideoSizeMB: v })} />
         </div>
       </Card>
@@ -171,28 +169,15 @@ export default function SettingsPage() {
           <Wifi className={`mt-0.5 size-5 ${ready ? 'text-success' : 'text-warning'}`} aria-hidden />
           <div className="flex-1">
             <div className="font-medium">{ready ? 'Pronto para uso offline' : swSupported ? 'Preparação offline pendente' : 'Modo offline indisponível'}</div>
-            <div className="text-sm text-muted">
-              {ready
-                ? 'Os arquivos do app estão salvos neste aparelho.'
-                : swSupported
-                  ? 'Abra o app com internet por alguns segundos para concluir a preparação.'
-                  : 'Este navegador não suporta Service Workers.'}
-            </div>
-            {isStandalone() ? <Badge className="mt-2" tone="success">App instalado</Badge> : <Badge className="mt-2" tone="warning">Aberto no navegador</Badge>}
           </div>
         </div>
         <div className="mt-4 flex items-start gap-3">
           <HardDrive className={`mt-0.5 size-5 ${storage?.persisted ? 'text-success' : 'text-warning'}`} aria-hidden />
           <div className="flex-1 text-sm">
             <div className="font-medium">
-              {storage?.persisted === true ? 'Armazenamento persistente concedido' : storage?.persisted === false ? 'Armazenamento não persistente' : 'Persistência desconhecida'}
+              {storage?.persisted === true ? 'Armazenamento protegido' : 'Armazenamento não protegido'}
             </div>
-            <div className="text-muted">
-              {storage?.usage !== null && storage?.usage !== undefined
-                ? `Usando ${formatBytes(storage.usage)}${storage.quota ? ` de ${formatBytes(storage.quota)} disponíveis` : ''}.`
-                : 'Estimativa de uso indisponível.'}{' '}
-              Mesmo assim, o iOS pode remover dados locais em algumas circunstâncias — mantenha backups.
-            </div>
+            {storage?.usage !== null && storage?.usage !== undefined && <div className="text-muted">{formatBytes(storage.usage)} usados</div>}
             {storage?.persisted !== true && (
               <button
                 type="button"
@@ -204,7 +189,7 @@ export default function SettingsPage() {
                   })
                 }
               >
-                Solicitar armazenamento persistente
+                Proteger armazenamento
               </button>
             )}
           </div>
@@ -230,14 +215,12 @@ export default function SettingsPage() {
 
       <SectionTitle>Restaurar e apagar</SectionTitle>
       <Card className="py-2">
-        <ListButton icon={RotateCcw} title="Restaurar fichas padrão" subtitle="Não apaga histórico nem vídeos" onClick={() => void onRestoreDefaults()} />
-        <ListButton icon={Trash2} danger title="Apagar todos os dados" subtitle="Exige confirmação reforçada" onClick={() => void onDeleteAll()} />
+        <ListButton icon={RotateCcw} title="Restaurar fichas padrão" onClick={() => void onRestoreDefaults()} />
+        <ListButton icon={Trash2} danger title="Apagar todos os dados" onClick={() => void onDeleteAll()} />
       </Card>
 
       <p className="mt-6 text-center text-xs text-muted">
         MyTraining v{APP_VERSION} ({BUILD_ID}) · banco local v{CURRENT_DB_VERSION}
-        <br />
-        Uso pessoal · sem rastreamento · dados apenas neste aparelho
       </p>
     </div>
   );

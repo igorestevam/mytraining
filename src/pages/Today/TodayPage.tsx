@@ -206,7 +206,6 @@ export function TodayPage() {
               </Button>
             )}
           </div>
-          <p className="mt-3 text-sm text-muted">Agora é hora de recuperar: alimentação, hidratação e sono contam muito.</p>
           {nextWorkouts[0] && (
             <p className="mt-3 flex items-center gap-2 rounded-2xl bg-surface p-3 text-sm" data-testid="next-workout">
               <CalendarClock className="size-5 shrink-0 text-muted" aria-hidden />
@@ -253,7 +252,7 @@ export function TodayPage() {
                   to={`/historico/registrar?data=${today}&ficha=${template.id}`}
                   className="mt-3 flex min-h-11 items-center justify-center gap-2 text-sm font-medium text-accent-text"
                 >
-                  <CalendarCheck className="size-4" aria-hidden /> Já treinei hoje sem o cronômetro — registrar
+                  <CalendarCheck className="size-4" aria-hidden /> Registrar treino já feito
                 </Link>
               )}
             </div>
@@ -276,10 +275,6 @@ export function TodayPage() {
         <Card className="mt-5">
           <BedDouble className="size-10 text-accent-text" aria-hidden />
           <h2 className="mt-3 text-2xl font-bold">Hoje é dia de recuperação.</h2>
-          <p className="mt-2 text-muted">
-            É no descanso que o corpo se adapta ao treino. Durma bem, alimente-se de forma suficiente (com fontes de proteína ao
-            longo do dia) e mantenha-se hidratado. Caminhadas leves são bem-vindas.
-          </p>
           {nextWorkouts.length > 0 && (
             <>
               <h3 className="mt-5 text-sm font-semibold uppercase tracking-wide text-muted">Próximos treinos</h3>
@@ -312,9 +307,6 @@ export function TodayPage() {
       {unregistered.length > 0 && (
         <Card className="mt-4">
           <h3 className="font-semibold">Treino não registrado</h3>
-          <p className="mt-1 text-sm text-muted">
-            Se você treinou e não usou o cronômetro, registre o que foi feito. Se não treinou, tudo bem — não é preciso compensar.
-          </p>
           <ul className="mt-3 flex flex-col gap-2">
             {unregistered.map((d) => (
               <li key={d.date}>
@@ -391,10 +383,6 @@ export function TodayPage() {
             <TrendingUp className="size-6 shrink-0 text-accent-text" aria-hidden />
             <div>
               <h3 className="font-semibold">Semanas {rangeProg.fromWeek} e {rangeProg.fromWeek + 1}: evoluir as repetições?</h3>
-              <p className="mt-1 text-sm text-muted">
-                Se estiver se recuperando bem, você pode evoluir gradualmente para {rangeProg.composto[0]}–{rangeProg.composto[1]}{' '}
-                repetições nos compostos e {rangeProg.isolado[0]}–{rangeProg.isolado[1]} nos isolados. É opcional.
-              </p>
               <Button className="mt-3" size="sm" onClick={() => void raiseRanges()}>
                 Aplicar faixas {rangeProg.composto[0]}–{rangeProg.composto[1]} / {rangeProg.isolado[0]}–{rangeProg.isolado[1]}
               </Button>
@@ -406,10 +394,6 @@ export function TodayPage() {
       {phaseOverdue && phase && (
         <Card className="mt-4 border-accent/40">
           <h3 className="font-semibold">Período sugerido da fase concluído</h3>
-          <p className="mt-1 text-sm text-muted">
-            Você está na semana {weekNumber} de {phase.name}. Avance somente se fizer sentido para você — permanecer na fase também
-            é uma ótima opção.
-          </p>
           <div className="mt-3 flex gap-2">
             <Button size="sm" variant="primary" onClick={() => navigate(`/fases/${phase.id}?revisar=1`)}>
               Avaliar progressão

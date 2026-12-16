@@ -4,7 +4,7 @@ import { MONDAY_8AM, setupFresh, startWorkout, setsProgress, tab } from './helpe
 test('registra o primeiro treino (14/12) depois de feito e mostra quarta como próximo treino', async ({ page }) => {
   // Fim do dia de 14/12/2026: o treino foi feito sem o cronômetro.
   await setupFresh(page, new Date('2026-12-14T20:00:00-03:00'));
-  await page.getByRole('link', { name: /Já treinei hoje sem o cronômetro/ }).click();
+  await page.getByRole('link', { name: /Registrar treino já feito/ }).click();
   await expect(page).toHaveURL(/\/historico\/registrar\?data=2026-12-14&ficha=p1-a/);
   await expect(page.getByText('Treino programado para esta data')).toBeVisible();
   await expect(page.getByText('Fase 1 — Readaptação', { exact: true })).toBeVisible();
