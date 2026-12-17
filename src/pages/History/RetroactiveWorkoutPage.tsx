@@ -7,7 +7,7 @@ import { DuplicateWorkoutError, findRegisteredWorkout, registerRetroactiveWorkou
 import { optionalFromIndexFor } from '@/services/workoutService/sessionLogic';
 import { Badge, Button, Card, Field, PageHeader, SectionTitle, Segmented, inputClass } from '@/components/common/ui';
 import { DIFFICULTIES, DIFFICULTY_LABELS, MUSCLE_LABELS } from '@/constants';
-import { formatShortDate, isValidLocalDate, phaseWeekNumber } from '@/utils/date';
+import { isValidLocalDate, phaseWeekNumber } from '@/utils/date';
 import { formatTarget } from '@/utils/targets';
 import { useToast } from '@/contexts/ToastContext';
 import type { PerceivedDifficulty } from '@/types';
@@ -110,10 +110,12 @@ export default function RetroactiveWorkoutPage() {
             </select>
           </Field>
           <dl className="grid grid-cols-2 gap-y-1 text-sm">
-            <dt className="text-muted">Data</dt>
-            <dd className="text-right">{formatShortDate(date)}</dd>
-            <dt className="text-muted">Fase</dt>
-            <dd className="text-right">{phase?.name ?? '—'}</dd>
+            {phase && (
+              <>
+                <dt className="text-muted">Fase</dt>
+                <dd className="text-right">{phase.name}</dd>
+              </>
+            )}
             {phaseWeek && (
               <>
                 <dt className="text-muted">Semana da fase</dt>
